@@ -16,40 +16,40 @@ external:
   # ---- my own account skills: the 8 plain ones were imported into universal/ on 2026-10-30 ---
   verify-market-data:
     source: own upload
-    tier: account
+    tier: account (turned off 2026-10-30)
     decision: drop
-    why: "Deprecated. Disable on claude.ai; no repo copy wanted."
+    why: "Deprecated. Turned off on claude.ai; remove when sure."
   verify-scoring:
     source: own upload
-    tier: account
+    tier: account (turned off 2026-10-30)
     decision: drop
-    why: "Deprecated. Disable on claude.ai; no repo copy wanted."
+    why: "Deprecated. Turned off on claude.ai; remove when sure."
 
-  # ---- my own plugin ---------------------------------------------------------------
+  # ---- plugins from the Anthropic Directory / marketplaces -------------------------
   online-writing:
-    source: own plugin (id 422199b3-…), 22 skills EN + DE
+    source: Anthropic Directory plugin, 22 skills EN + DE
     tier: account plugin
-    decision: move
-    why: "Source into plugins/online-writing/ in this kit so it has a git home; keep publishing it as a claude.ai plugin upload. Inside it, merge create-medium-post into create-post (platform flag) and tldr into distill; 22 descriptions is the single biggest context cost."
+    decision: review
+    why: "Biggest listing cost (22 descriptions). Default keep the EN/DE drafting core; if /skill-doctor shows the discover-*, illustrate, finde-stil skills unused for 4 weeks, fork the used ones into universal/ and remove the plugin."
 
   # ---- third-party plugins ---------------------------------------------------------
   linkedin-skills:
-    source: third-party plugin, 12 skills
+    source: marketplace linkedin-skills, 12 skills
     tier: account plugin
     decision: review
     why: "Default keep. If /skill-doctor shows only post-writer, humanizer and repurposer invoked, fork those three into universal/ and drop the plugin (employee-advocacy and engager-analytics are team / Apify features)."
   humanizer:
-    source: third-party plugin (id 8522bbee-…), 1 skill
+    source: Anthropic Directory plugin, 1 skill
     tier: account plugin
     decision: keep
     why: "General-purpose de-AI pass; linkedin-humanizer is LinkedIn-specific. One description, low cost."
   caveman:
-    source: third-party plugin (id a4b36886-…), 1 skill
+    source: Anthropic Directory plugin, 1 skill
     tier: account plugin
     decision: drop
-    why: "Novelty. Costs a description on every turn, on every surface. Re-add via the marketplace if missed."
+    why: "Novelty. Costs a description on every turn, on every surface. Remove on claude.ai (Customize → Plugins → ⋯ → Remove); re-add from the Directory if missed."
   cold-email:
-    source: third-party plugin (id ad586de8-…), 5 skills
+    source: Anthropic Directory plugin, 5 skills
     tier: account plugin
     decision: review
     why: "Keep while actively prospecting for the one-person company; drop when outreach pauses."

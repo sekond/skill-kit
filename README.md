@@ -1,4 +1,4 @@
-# skills-kit
+# skill-kit
 
 One source of truth for every skill that belongs to *me* rather than to one repository.
 Sibling of [ship-kit](https://github.com/sekond/ship-kit), same discipline: templates in
@@ -28,7 +28,7 @@ run in synced skills. `kit.py lint` enforces this.
 ## Install the Claude Code-only plugin on a terminal
 
 ```text
-/plugin install sekond-code --marketplace sekond/skills-kit
+/plugin install sekond-code --marketplace sekond/skill-kit
 ```
 
 Then in `/plugin` → Marketplaces → `sekond-skills` → *Enable auto-update*.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""skills-kit: lint, package, check and catalogue the skills that belong to me.
+"""skill-kit: lint, package, check and catalogue the skills that belong to me.
 
 Layout:
     universal/<name>/SKILL.md                 plain skills, uploaded to the claude.ai account

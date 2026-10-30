@@ -18,8 +18,8 @@ then delete the old copies. Each step is checkable.
 ## 1. Server: adopt the kit
 
 ```bash
-git clone git@github.com:sekond/skills-kit.git ~/skills-kit
-cd ~/skills-kit && python3 -m pytest && python3 kit.py lint
+git clone git@github.com:sekond/skill-kit.git ~/skill-kit
+cd ~/skill-kit && python3 -m pytest && python3 kit.py lint
 ```
 
 The 8 plain account skills are already imported into `universal/` (identical to the
@@ -68,7 +68,7 @@ empty or fully declared.
 ## 4. Terminals: add the marketplace (PC 1, PC 2, server)
 
 ```bash
-claude plugin marketplace add sekond/skills-kit
+claude plugin marketplace add sekond/skill-kit
 claude plugin install sekond-code@sekond-skills        # user scope
 ```
 

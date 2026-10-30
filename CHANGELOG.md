@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1 — 2026-10-30
+
+- `kit.py check` reads the per-account folder newer Claude Code versions create under `~/.claude/skills/synced/` (`<account>_<org>/` with `manifest.json`); before, every skill showed as MISSING.
+
 ## 0.3.0 — 2026-10-30
 
 - Imported server-local skills: `fact-check` and `wattlas-linkedin-draft` into `plugins/sekond-code`, `find-skills` into `universal/`.

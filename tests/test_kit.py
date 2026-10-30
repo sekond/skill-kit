@@ -103,6 +103,20 @@ def test_check_reports_missing_drift_and_ok(tmp_path, monkeypatch, capsys):
     assert "unmanaged" not in out  # pdf is declared external
 
 
+def test_check_reads_the_nested_account_folder(tmp_path, monkeypatch, capsys):
+    uni = tmp_path / "universal"
+    write_skill(uni, "same", "description: a\n")
+    account = tmp_path / "synced" / "acct_org"
+    write_skill(account, "same", "description: a\n")
+    (account / "manifest.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "catalog.yml").write_text("external: {}\n", encoding="utf-8")
+    monkeypatch.setattr(kit, "UNIVERSAL", uni)
+    monkeypatch.setattr(kit, "CATALOG_YML", tmp_path / "catalog.yml")
+    rc = kit.cmd_check(tmp_path / "synced")
+    out = capsys.readouterr().out
+    assert rc == 0 and "ok       same" in out and "unmanaged" not in out
+
+
 def test_catalog_renders_tiers_and_external(tmp_path, monkeypatch):
     uni = tmp_path / "universal"
     write_skill(uni, "one", "description: First | skill\n")

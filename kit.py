@@ -215,11 +215,25 @@ def diff_dirs(a: Path, b: Path) -> list[str]:
     return out
 
 
+def account_dir(synced: Path) -> Path | None:
+    """Newer Claude Code versions nest the skills one level down, in a folder per account
+    (<account>_<org>/ with a manifest.json). Use that folder when there is exactly one."""
+    nested = [p for p in synced.iterdir() if p.is_dir() and (p / "manifest.json").is_file()]
+    if not nested:
+        return synced
+    return nested[0] if len(nested) == 1 else None
+
+
 def cmd_check(synced: Path) -> int:
     if not synced.exists():
         print(f"{synced} not found. Run this on a terminal signed in with the claude.ai account; "
               "Claude Code downloads the account's skills there.")
         return 2
+    resolved = account_dir(synced)
+    if resolved is None:
+        print(f"{synced} holds more than one account folder; pass one with --synced")
+        return 2
+    synced = resolved
     kit = {s.name: s for s in load_skills(UNIVERSAL, "universal")}
     external = set((load_catalog().get("external") or {}).keys())
     account = {p.name for p in synced.iterdir() if p.is_dir() and not p.name.startswith(".")}

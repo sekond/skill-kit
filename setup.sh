@@ -76,7 +76,7 @@ if [[ -d "$SKILLS" ]]; then
 fi
 if [[ -d "$CMDS" ]] && compgen -G "$CMDS/*.md" >/dev/null; then
   run "mkdir -p '$BACKUP/commands' && mv '$CMDS'/*.md '$BACKUP/commands/'"
-  warn "~/.claude/commands/*.md → $BACKUP/commands/"
+  warn "$CMDS/*.md → $BACKUP/commands/"
   moved=1
 fi
 (( moved )) || ok "no stale local copies"

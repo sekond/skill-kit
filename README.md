@@ -11,7 +11,7 @@ The Ubuntu server is where skills are written. Nothing is edited on a PC, in
 
 | A skill belongs to… | Lives in | Reaches |
 |---|---|---|
-| one repository (`/ship`, `/issue`, `verify-market-data`) | that repo's `.claude/skills/`, rendered by **ship-kit** | every clone: PCs, server, cloud sessions |
+| one repository (`/ship`, `/issue`, `/triage`) | that repo's `.claude/skills/`, rendered by **ship-kit** | every clone: PCs, server, cloud sessions |
 | me, and is plain Markdown | `universal/<name>/` here → uploaded to the **claude.ai account** | claude.ai web, phone app, Cowork, cloud sessions, and every terminal signed in with the account |
 | me, and needs Claude Code features (`!` commands, `context: fork`, hooks, `paths`) | `plugins/sekond-code/skills/<name>/` here → **personal plugin marketplace** | each terminal that added the marketplace once |
 
@@ -59,5 +59,4 @@ it on the server after each upload.
 5. Plugin skill: nothing else. Bump `plugins/sekond-code/.claude-plugin/plugin.json`
    `version` with the kit; marketplaces added from git auto-update when enabled.
 
-`repo-skills/` is transient: parked copies of account skills that belong to one repository, with a
-hand-off note. See `docs/MIGRATION.md` for the one-time setup per machine and the cleanup plan.
+See `docs/MIGRATION.md` for the one-time setup per machine and the cleanup plan.

@@ -58,10 +58,7 @@ kit doesn't own; either import them (step 1) or list them under `external:` in
 Work through `catalog.md`:
 
 - **drop** → disable the skill or plugin on claude.ai.
-- **move** → the skill leaves the account. `verify-market-data` → Wattlas repo,
-  `verify-scoring` → StockScore repo (see ship-kit). Then disable on the account.
-  Keep an account copy only if you run that repo as a Claude Code *Project* with cloud
-  threads, which don't read repo skills.
+- **move** → the skill leaves the account for the place named in `why`, then is disabled.
 - **merge** → fold the useful parts into the kit skill named in `why`, upload, then disable
   the source.
 
@@ -99,8 +96,6 @@ drift this kit removes.
 - Migrate `templates/.claude/commands/*.md` → `templates/.claude/skills/<name>/SKILL.md`
   (same `/ship`, `/issue`, `/status`, `/triage`; adds supporting files and loads in cloud
   sessions). Tracked as an issue on `sekond/ship-kit`.
-- Move `verify-market-data` into `Wattlas/.claude/skills/`, `verify-scoring` into
-  `StockScore/.claude/skills/`.
 
 ## Steady state
 

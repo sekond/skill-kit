@@ -30,8 +30,8 @@ Inventory as of 2026-10-30. Decision legend: **keep** · **merge** (into a kit s
 
 | Name | Source | Tier today | Decision | Why |
 |---|---|---|---|---|
-| `verify-market-data` | own upload | account | **move** | → Wattlas/.claude/skills/ (copy parked in repo-skills/). Repo-specific; bloats the listing on every surface. Keep an account copy only if Wattlas runs as a Claude Code Project with cloud threads. |
-| `verify-scoring` | own upload | account | **move** | → StockScore/.claude/skills/ (copy parked in repo-skills/). Project is inactive (as of 2026-10); the account copy earns nothing. |
+| `verify-market-data` | own upload | account | **drop** | Deprecated. Disable on claude.ai; no repo copy wanted. |
+| `verify-scoring` | own upload | account | **drop** | Deprecated. Disable on claude.ai; no repo copy wanted. |
 | `online-writing` | own plugin (id 422199b3-…), 22 skills EN + DE | account plugin | **move** | Source into plugins/online-writing/ in this kit so it has a git home; keep publishing it as a claude.ai plugin upload. Inside it, merge create-medium-post into create-post (platform flag) and tldr into distill; 22 descriptions is the single biggest context cost. |
 | `linkedin-skills` | third-party plugin, 12 skills | account plugin | **review** | Default keep. If /skill-doctor shows only post-writer, humanizer and repurposer invoked, fork those three into universal/ and drop the plugin (employee-advocacy and engager-analytics are team / Apify features). |
 | `humanizer` | third-party plugin (id 8522bbee-…), 1 skill | account plugin | **keep** | General-purpose de-AI pass; linkedin-humanizer is LinkedIn-specific. One description, low cost. |

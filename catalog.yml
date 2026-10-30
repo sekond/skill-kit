@@ -17,13 +17,13 @@ external:
   verify-market-data:
     source: own upload
     tier: account
-    decision: move
-    why: "→ Wattlas/.claude/skills/ (copy parked in repo-skills/). Repo-specific; bloats the listing on every surface. Keep an account copy only if Wattlas runs as a Claude Code Project with cloud threads."
+    decision: drop
+    why: "Deprecated. Disable on claude.ai; no repo copy wanted."
   verify-scoring:
     source: own upload
     tier: account
-    decision: move
-    why: "→ StockScore/.claude/skills/ (copy parked in repo-skills/). Project is inactive (as of 2026-10); the account copy earns nothing."
+    decision: drop
+    why: "Deprecated. Disable on claude.ai; no repo copy wanted."
 
   # ---- my own plugin ---------------------------------------------------------------
   online-writing:

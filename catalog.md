@@ -30,14 +30,14 @@ Reach: terminals that added the marketplace.
 
 ## Skills and plugins the kit does not own
 
-Inventory as of 2026-10-30. Decision legend: **keep** · **merge** (into a kit skill) · **move** (to a repo or tier) · **drop** · **review** (decide on /skill-doctor data; default named in Why).
+Inventory as of 2026-10-30. Decision legend: **keep** · **merge** (into a kit skill) · **move** (to a repo or tier) · **drop** · **review** (decide on /plugin → Stats data; default named in Why).
 
 | Name | Source | Tier today | Decision | Why |
 |---|---|---|---|---|
 | `verify-market-data` | own upload | account (turned off 2026-10-30) | **drop** | Deprecated. Turned off on claude.ai; remove when sure. |
 | `verify-scoring` | own upload | account (turned off 2026-10-30) | **drop** | Deprecated. Turned off on claude.ai; remove when sure. |
-| `online-writing` | Anthropic Directory plugin, 22 skills EN + DE | account plugin | **review** | Biggest listing cost (22 descriptions). Default keep the EN/DE drafting core; if /skill-doctor shows the discover-*, illustrate, finde-stil skills unused for 4 weeks, fork the used ones into universal/ and remove the plugin. |
-| `linkedin-skills` | marketplace linkedin-skills, 12 skills | account plugin | **review** | Default keep. If /skill-doctor shows only post-writer, humanizer and repurposer invoked, fork those three into universal/ and drop the plugin (employee-advocacy and engager-analytics are team / Apify features). |
+| `online-writing` | Anthropic Directory plugin, 22 skills EN + DE | account plugin | **review** | Biggest listing cost (22 descriptions). Default keep the EN/DE drafting core; if /plugin → Stats shows the discover-*, illustrate, finde-stil skills unused for 4 weeks, fork the used ones into universal/ and remove the plugin. |
+| `linkedin-skills` | marketplace linkedin-skills, 12 skills | account plugin | **review** | Default keep. If /plugin → Stats shows only post-writer, humanizer and repurposer invoked, fork those three into universal/ and drop the plugin (employee-advocacy and engager-analytics are team / Apify features). |
 | `humanizer` | Anthropic Directory plugin, 1 skill | account plugin | **keep** | General-purpose de-AI pass; linkedin-humanizer is LinkedIn-specific. One description, low cost. |
 | `caveman` | Anthropic Directory plugin, 1 skill | account plugin | **drop** | Novelty. Costs a description on every turn, on every surface. Remove on claude.ai (Customize → Plugins → ⋯ → Remove); re-add from the Directory if missed. |
 | `cold-email` | Anthropic Directory plugin, 5 skills | account plugin | **review** | Keep while actively prospecting for the one-person company; drop when outreach pauses. |

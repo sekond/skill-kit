@@ -104,8 +104,8 @@ drift this kit removes.
 | universal skill edited | `lint`, bump VERSION, commit, `package`, upload zip | `kit.py check` on the server |
 | plugin skill edited | `lint`, bump VERSION + plugin version, commit, push | `/plugin` shows the new version after auto-update |
 | repo skill edited | ship-kit: edit template, bump, re-sync repos | `sync.py --check` in each repo |
-| wondering what you have | `python3 kit.py catalog` | `catalog.md`; `/skill-doctor` on the server for usage and context cost |
+| wondering what you have | `python3 kit.py catalog` | `catalog.md`; `/plugin` → Stats for usage and context cost |
 
-Run `/skill-doctor` in a local terminal session on the server, not over Remote Control (it
-refuses there). It lists never-invoked skills and their per-turn context cost; that is the
-input for the next round of `drop` decisions.
+Open `/plugin` → Stats (it replaced `/skill-doctor` and also works over Remote Control). It
+lists each loaded skill with its per-session context cost, 7-day tokens, uses and last use;
+never-invoked skills are the input for the next round of `drop` decisions.

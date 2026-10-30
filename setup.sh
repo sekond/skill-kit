@@ -100,5 +100,5 @@ say "Done. In a Claude Code session on THIS machine, also run once:"
 cat <<'TXT'
     /plugin            → Marketplaces → sekond-skills → Enable auto-update
     /skills            → confirm the 8 universal skills appear under "claude.ai sync"
-    /skill-doctor      → (server only, local terminal, not Remote Control) usage + context cost
+    /plugin → Stats    → skill usage + context cost (replaces /skill-doctor)
 TXT

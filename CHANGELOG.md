@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2 — 2026-10-30
+
+- Docs, `setup.sh`, catalog: `/skill-doctor` moved into `/plugin` → Stats (works over Remote Control too).
+
 ## 0.3.1 — 2026-10-30
 
 - `kit.py check` reads the per-account folder newer Claude Code versions create under `~/.claude/skills/synced/` (`<account>_<org>/` with `manifest.json`); before, every skill showed as MISSING.

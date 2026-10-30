@@ -297,7 +297,7 @@ def render_catalog() -> str:
         lines += ["## Skills and plugins the kit does not own", "",
                   f"Inventory as of {cat.get('inventory_date', 'unknown')}. "
                   "Decision legend: **keep** · **merge** (into a kit skill) · **move** (to a repo or tier) · "
-                  "**drop** · **review** (decide on /skill-doctor data; default named in Why).", "",
+                  "**drop** · **review** (decide on /plugin → Stats data; default named in Why).", "",
                   "| Name | Source | Tier today | Decision | Why |", "|---|---|---|---|---|"]
         for name, e in ext.items():
             lines.append(f"| `{name}` | {_cell(e.get('source', ''))} | {_cell(e.get('tier', ''))} | "

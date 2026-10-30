@@ -7,7 +7,7 @@
 #   merge   its useful content goes into the kit skill named in `why`, then the source is disabled
 #   move    leaves the account for the place named in `why`
 #   drop    disable on claude.ai
-#   review  decide after 4 weeks of /skill-doctor usage data; default named in `why`
+#   review  decide after 4 weeks of /plugin → Stats usage data; default named in `why`
 
 inventory_date: 2026-10-30
 
@@ -30,14 +30,14 @@ external:
     source: Anthropic Directory plugin, 22 skills EN + DE
     tier: account plugin
     decision: review
-    why: "Biggest listing cost (22 descriptions). Default keep the EN/DE drafting core; if /skill-doctor shows the discover-*, illustrate, finde-stil skills unused for 4 weeks, fork the used ones into universal/ and remove the plugin."
+    why: "Biggest listing cost (22 descriptions). Default keep the EN/DE drafting core; if /plugin → Stats shows the discover-*, illustrate, finde-stil skills unused for 4 weeks, fork the used ones into universal/ and remove the plugin."
 
   # ---- third-party plugins ---------------------------------------------------------
   linkedin-skills:
     source: marketplace linkedin-skills, 12 skills
     tier: account plugin
     decision: review
-    why: "Default keep. If /skill-doctor shows only post-writer, humanizer and repurposer invoked, fork those three into universal/ and drop the plugin (employee-advocacy and engager-analytics are team / Apify features)."
+    why: "Default keep. If /plugin → Stats shows only post-writer, humanizer and repurposer invoked, fork those three into universal/ and drop the plugin (employee-advocacy and engager-analytics are team / Apify features)."
   humanizer:
     source: Anthropic Directory plugin, 1 skill
     tier: account plugin

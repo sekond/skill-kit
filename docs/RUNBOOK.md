@@ -75,7 +75,7 @@ PHASE 6 — Hand back to me
 15. List what only I can do, exactly:
     - in this Claude Code session: `/plugin` → Marketplaces → sekond-skills → Enable auto-update
     - `/skills` → confirm the universal skills show under "claude.ai sync"
-    - `/skill-doctor` in a local terminal on this server (not Remote Control)
+    - `/plugin` → Stats: skill usage and context cost (replaces `/skill-doctor`)
     - on claude.ai: remove the caveman plugin (Customize → Plugins → caveman → ⋯ → Remove)
     - upload any zips from step 10
     - review and merge the ship-kit PR
@@ -109,5 +109,5 @@ first failure, no commits to any repository.
 
 Claude Code has no access to claude.ai settings and cannot type slash commands into its own
 session. That leaves you with: zip uploads, plugin removal on claude.ai, the auto-update
-toggle, `/skills`, `/skill-doctor`, and merging the ship-kit PR. Each prompt ends by listing
+toggle, `/skills`, `/plugin` → Stats, and merging the ship-kit PR. Each prompt ends by listing
 exactly these.

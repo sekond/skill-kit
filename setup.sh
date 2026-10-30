@@ -15,6 +15,8 @@ SKILLS="$HOME/.claude/skills"
 CMDS="$HOME/.claude/commands"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 BACKUP="$HOME/.claude/skills-backup/$STAMP"
+# Local skills that must stay in ~/.claude/skills: they find their scripts or hooks there.
+KEEP_LOCAL=" impeccable video-lens video-lens-gallery "
 
 say()  { printf '\n\033[1;33m==> %s\033[0m\n' "$*"; }
 ok()   { printf '    \033[32mok\033[0m  %s\n' "$*"; }
@@ -69,6 +71,7 @@ if [[ -d "$SKILLS" ]]; then
     [[ -d "$d" ]] || continue
     n="$(basename "$d")"
     [[ "$n" == "synced" || "$n" == .* ]] && continue
+    if [[ "$KEEP_LOCAL" == *" $n "* ]]; then ok "skills/$n stays (KEEP_LOCAL)"; continue; fi
     run "mkdir -p '$BACKUP' && mv '$d' '$BACKUP/'"
     warn "skills/$n → $BACKUP/ (import it into the kit if you still want it)"
     moved=1

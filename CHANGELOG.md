@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 — 2026-10-30
+
+- Imported server-local skills: `fact-check` and `wattlas-linkedin-draft` into `plugins/sekond-code`, `find-skills` into `universal/`.
+- `setup.sh`: new `KEEP_LOCAL` list. `impeccable` (settings.json hooks, 24 MB), `video-lens` and `video-lens-gallery` (locate scripts under `~/.claude/skills`) are no longer moved aside. `caveman` stays out of the kit (duplicate of the account plugin, catalog decision: drop).
+
 ## 0.1.0 — 2026-10-30
 
 - Imported the 8 plain account skills into `universal/` (my-writing-style, grill-me, offers, pricing, content-strategy, seo-audit, ai-seo, web-design-guidelines). `verify-market-data` and `verify-scoring` are deprecated: drop from the account, no repo copy.

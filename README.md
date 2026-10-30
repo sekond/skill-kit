@@ -59,4 +59,4 @@ it on the server after each upload.
 5. Plugin skill: nothing else. Bump `plugins/sekond-code/.claude-plugin/plugin.json`
    `version` with the kit; marketplaces added from git auto-update when enabled.
 
-See `docs/MIGRATION.md` for the one-time setup per machine and the cleanup plan.
+Hand the whole setup to Claude Code with the prompts in `docs/RUNBOOK.md`. See `docs/MIGRATION.md` for the one-time setup per machine and the cleanup plan.

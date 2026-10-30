@@ -1,0 +1,85 @@
+# Decisions about skills and plugins the kit does not (yet) own.
+# `kit.py catalog` renders this into catalog.md; `kit.py check` treats every key under
+# `external:` as expected on the account (no "unmanaged" warning).
+#
+# decision: keep | merge | move | drop | review
+#   keep    stays where it is
+#   merge   its useful content goes into the kit skill named in `why`, then the source is disabled
+#   move    leaves the account for the place named in `why`
+#   drop    disable on claude.ai
+#   review  decide after 4 weeks of /skill-doctor usage data; default named in `why`
+
+inventory_date: 2026-10-30
+
+external:
+
+  # ---- my own account skills: the 8 plain ones were imported into universal/ on 2026-10-30 ---
+  verify-market-data:
+    source: own upload
+    tier: account
+    decision: move
+    why: "→ Wattlas/.claude/skills/ (copy parked in repo-skills/). Repo-specific; bloats the listing on every surface. Keep an account copy only if Wattlas runs as a Claude Code Project with cloud threads."
+  verify-scoring:
+    source: own upload
+    tier: account
+    decision: move
+    why: "→ StockScore/.claude/skills/ (copy parked in repo-skills/). Project is inactive (as of 2026-10); the account copy earns nothing."
+
+  # ---- my own plugin ---------------------------------------------------------------
+  online-writing:
+    source: own plugin (id 422199b3-…), 22 skills EN + DE
+    tier: account plugin
+    decision: move
+    why: "Source into plugins/online-writing/ in this kit so it has a git home; keep publishing it as a claude.ai plugin upload. Inside it, merge create-medium-post into create-post (platform flag) and tldr into distill; 22 descriptions is the single biggest context cost."
+
+  # ---- third-party plugins ---------------------------------------------------------
+  linkedin-skills:
+    source: third-party plugin, 12 skills
+    tier: account plugin
+    decision: review
+    why: "Default keep. If /skill-doctor shows only post-writer, humanizer and repurposer invoked, fork those three into universal/ and drop the plugin (employee-advocacy and engager-analytics are team / Apify features)."
+  humanizer:
+    source: third-party plugin (id 8522bbee-…), 1 skill
+    tier: account plugin
+    decision: keep
+    why: "General-purpose de-AI pass; linkedin-humanizer is LinkedIn-specific. One description, low cost."
+  caveman:
+    source: third-party plugin (id a4b36886-…), 1 skill
+    tier: account plugin
+    decision: drop
+    why: "Novelty. Costs a description on every turn, on every surface. Re-add via the marketplace if missed."
+  cold-email:
+    source: third-party plugin (id ad586de8-…), 5 skills
+    tier: account plugin
+    decision: review
+    why: "Keep while actively prospecting for the one-person company; drop when outreach pauses."
+  data:
+    source: Anthropic knowledge-work plugin (id 2529b2d1-…), 10 skills
+    tier: account plugin
+    decision: review
+    why: "Default drop. It duplicates itself (sql-queries vs write-query, create-viz vs data-visualization) and Claude handles this work without it; xlsx covers spreadsheets."
+  product-management:
+    source: Anthropic knowledge-work plugin, 9 skills
+    tier: account plugin
+    decision: review
+    why: "Default keep write-spec and brainstorm usage; brainstorm and product-brainstorming are duplicates. Drop the plugin if neither is invoked in 4 weeks."
+  cowork-plugin-management:
+    source: Anthropic plugin, 2 skills
+    tier: account plugin
+    decision: keep
+    why: "Needed to build and update the online-writing plugin."
+
+  # ---- Anthropic built-ins (always synced, managed by Anthropic) ---------------------
+  docs: {source: Anthropic, tier: built-in, decision: keep, why: "always synced"}
+  docx: {source: Anthropic, tier: built-in, decision: keep, why: "always synced"}
+  pdf: {source: Anthropic, tier: built-in, decision: keep, why: "always synced"}
+  pptx: {source: Anthropic, tier: built-in, decision: keep, why: "always synced"}
+  xlsx: {source: Anthropic, tier: built-in, decision: keep, why: "always synced"}
+  skill-creator: {source: Anthropic, tier: built-in, decision: keep, why: "evals for kit skills"}
+  deep-research: {source: Anthropic, tier: built-in, decision: keep, why: ""}
+  google-workspace: {source: Anthropic, tier: built-in, decision: keep, why: ""}
+  computer-use: {source: Anthropic, tier: built-in, decision: keep, why: ""}
+  chrome-browser: {source: Anthropic, tier: built-in, decision: keep, why: ""}
+  built-in-browser: {source: Anthropic, tier: built-in, decision: keep, why: ""}
+  import-memory: {source: Anthropic, tier: built-in, decision: drop, why: "one-off tool; turn off unless importing"}
+  morning: {source: Anthropic, tier: built-in, decision: review, why: "keep only if the morning brief is actually scheduled"}

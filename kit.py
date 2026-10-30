@@ -1,0 +1,331 @@
+#!/usr/bin/env python3
+"""skills-kit: lint, package, check and catalogue the skills that belong to me.
+
+Layout:
+    universal/<name>/SKILL.md                 plain skills, uploaded to the claude.ai account
+    plugins/sekond-code/skills/<name>/SKILL.md Claude Code-only skills, served by the marketplace
+    catalog.yml                               decisions about skills the kit does not own
+
+Usage:
+    python3 kit.py lint [--strict]      validate every skill; exit 1 on errors
+    python3 kit.py package              write dist/<name>.zip for each universal skill
+    python3 kit.py check [--synced DIR] diff universal/ against ~/.claude/skills/synced/
+    python3 kit.py catalog [--check]    regenerate catalog.md (or exit 1 if it is stale)
+
+Requires PyYAML.
+"""
+from __future__ import annotations
+
+import argparse
+import filecmp
+import re
+import sys
+import zipfile
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import yaml
+
+KIT = Path(__file__).resolve().parent
+UNIVERSAL = KIT / "universal"
+PLUGIN = KIT / "plugins" / "sekond-code"
+PLUGIN_SKILLS = PLUGIN / "skills"
+DIST = KIT / "dist"
+CATALOG_YML = KIT / "catalog.yml"
+CATALOG_MD = KIT / "catalog.md"
+SYNCED_DEFAULT = Path.home() / ".claude" / "skills" / "synced"
+
+# The Agent Skills spec. claude.ai uploads reject any other frontmatter key.
+SPEC_KEYS = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
+# Claude Code accepts these on top; allowed only in the plugin tier.
+CODE_KEYS = {
+    "when_to_use", "argument-hint", "arguments", "disable-model-invocation", "user-invocable",
+    "disallowed-tools", "model", "effort", "context", "agent", "background", "hooks", "paths",
+    "shell",
+}
+RESERVED_NAMES = {"synced", "anthropic-skills"}
+NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+INJECT_INLINE = re.compile(r"(^|\s)!`")
+INJECT_BLOCK = re.compile(r"^```!\s*$", re.M)
+MAX_BODY_LINES = 500
+DESC_SOFT_MAX = 600       # keeps the skill listing budget healthy
+DESC_HARD_MAX = 1536      # Claude Code truncates here
+
+
+@dataclass
+class Skill:
+    name: str
+    tier: str                      # "universal" | "plugin"
+    path: Path
+    frontmatter: dict = field(default_factory=dict)
+    body: str = ""
+    fm_error: str | None = None
+
+    @property
+    def description(self) -> str:
+        return str(self.frontmatter.get("description", "")).strip()
+
+    @property
+    def body_lines(self) -> int:
+        return len(self.body.splitlines())
+
+
+def split_frontmatter(text: str) -> tuple[dict, str, str | None]:
+    """Return (frontmatter, body, error). Frontmatter counts only if '---' is line 1."""
+    if not text.startswith("---\n"):
+        return {}, text, "no frontmatter (file must start with '---')"
+    end = text.find("\n---", 4)
+    if end == -1:
+        return {}, text, "frontmatter not closed"
+    raw = text[4:end]
+    body = text[end + 4:].lstrip("\n")
+    try:
+        fm = yaml.safe_load(raw) or {}
+    except yaml.YAMLError as e:
+        return {}, body, f"frontmatter YAML does not parse: {e}"
+    if not isinstance(fm, dict):
+        return {}, body, "frontmatter is not a mapping"
+    return fm, body, None
+
+
+def load_skills(root: Path, tier: str) -> list[Skill]:
+    skills: list[Skill] = []
+    if not root.exists():
+        return skills
+    for d in sorted(p for p in root.iterdir() if p.is_dir() and not p.name.startswith(".")):
+        s = Skill(name=d.name, tier=tier, path=d)
+        md = d / "SKILL.md"
+        if md.exists():
+            s.frontmatter, s.body, s.fm_error = split_frontmatter(md.read_text(encoding="utf-8"))
+        else:
+            s.fm_error = "SKILL.md missing"
+        skills.append(s)
+    return skills
+
+
+def all_skills() -> list[Skill]:
+    return load_skills(UNIVERSAL, "universal") + load_skills(PLUGIN_SKILLS, "plugin")
+
+
+# ----------------------------------------------------------------------------- lint
+
+def lint_skill(s: Skill) -> tuple[list[str], list[str]]:
+    errors: list[str] = []
+    warnings: list[str] = []
+    if not NAME_RE.match(s.name):
+        errors.append("folder name must be lowercase letters, digits and hyphens")
+    if s.name in RESERVED_NAMES:
+        errors.append(f"'{s.name}' is a reserved name in Claude Code")
+    if s.fm_error:
+        errors.append(s.fm_error)
+        return errors, warnings
+    fm_name = s.frontmatter.get("name")
+    if fm_name is not None and fm_name != s.name:
+        errors.append(f"frontmatter name '{fm_name}' differs from folder name")
+    desc = s.description
+    if not desc:
+        errors.append("description missing (Claude uses it to decide when to load the skill)")
+    elif len(desc) > DESC_HARD_MAX:
+        errors.append(f"description is {len(desc)} chars; Claude Code truncates at {DESC_HARD_MAX}")
+    elif len(desc) > DESC_SOFT_MAX:
+        warnings.append(f"description is {len(desc)} chars; aim for under {DESC_SOFT_MAX}")
+    keys = set(s.frontmatter)
+    unknown = keys - SPEC_KEYS - CODE_KEYS
+    if unknown:
+        errors.append(f"unknown frontmatter keys: {', '.join(sorted(unknown))}")
+    if s.tier == "universal":
+        extra = (keys & CODE_KEYS)
+        if extra:
+            errors.append(
+                "claude.ai upload rejects: " + ", ".join(sorted(extra)) +
+                " (move the skill to plugins/sekond-code or drop the keys)")
+        if INJECT_INLINE.search(s.body) or INJECT_BLOCK.search(s.body):
+            errors.append("uses !`command` injection, which does not run in synced skills")
+    if s.body_lines > MAX_BODY_LINES:
+        warnings.append(f"body is {s.body_lines} lines; keep SKILL.md under {MAX_BODY_LINES}, move detail to files")
+    if not s.body.strip():
+        errors.append("body is empty")
+    return errors, warnings
+
+
+def cmd_lint(strict: bool) -> int:
+    skills = all_skills()
+    names: dict[str, list[str]] = {}
+    for s in skills:
+        names.setdefault(s.name, []).append(s.tier)
+    bad = 0
+    for s in skills:
+        errors, warnings = lint_skill(s)
+        if len(names[s.name]) > 1:
+            errors.append(f"name also exists in {', '.join(t for t in names[s.name] if t != s.tier)} tier")
+        for e in errors:
+            print(f"ERROR   {s.tier}/{s.name}: {e}")
+        for w in warnings:
+            print(f"warning {s.tier}/{s.name}: {w}")
+        if errors or (strict and warnings):
+            bad += 1
+    print(f"{len(skills)} skills, {bad} with problems")
+    return 1 if bad else 0
+
+
+# -------------------------------------------------------------------------- package
+
+def package_skill(s: Skill, dest: Path) -> Path:
+    dest.mkdir(parents=True, exist_ok=True)
+    out = dest / f"{s.name}.zip"
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(p for p in s.path.rglob("*") if p.is_file()):
+            if "__pycache__" in f.parts or f.name.startswith("."):
+                continue
+            z.write(f, Path(s.name) / f.relative_to(s.path))
+    return out
+
+
+def cmd_package() -> int:
+    skills = load_skills(UNIVERSAL, "universal")
+    if not skills:
+        print("universal/ holds no skills yet")
+        return 0
+    rc = 0
+    for s in skills:
+        errors, _ = lint_skill(s)
+        if errors:
+            print(f"skip    {s.name}: fix lint errors first")
+            rc = 1
+            continue
+        print(f"wrote   {package_skill(s, DIST).relative_to(KIT)}")
+    return rc
+
+
+# ---------------------------------------------------------------------------- check
+
+def diff_dirs(a: Path, b: Path) -> list[str]:
+    """Files that differ or exist on one side only, as relative paths."""
+    out: list[str] = []
+    cmp = filecmp.dircmp(a, b, ignore=[".DS_Store", "__pycache__"])
+
+    def walk(c: filecmp.dircmp, prefix: str) -> None:
+        out.extend(f"{prefix}{f} (kit only)" for f in c.left_only)
+        out.extend(f"{prefix}{f} (account only)" for f in c.right_only)
+        out.extend(f"{prefix}{f} (differs)" for f in c.diff_files)
+        for name, sub in c.subdirs.items():
+            walk(sub, f"{prefix}{name}/")
+
+    walk(cmp, "")
+    return out
+
+
+def cmd_check(synced: Path) -> int:
+    if not synced.exists():
+        print(f"{synced} not found. Run this on a terminal signed in with the claude.ai account; "
+              "Claude Code downloads the account's skills there.")
+        return 2
+    kit = {s.name: s for s in load_skills(UNIVERSAL, "universal")}
+    external = set((load_catalog().get("external") or {}).keys())
+    account = {p.name for p in synced.iterdir() if p.is_dir() and not p.name.startswith(".")}
+    rc = 0
+    for name, s in sorted(kit.items()):
+        if name not in account:
+            print(f"MISSING  {name}: in kit, not on the account (upload dist/{name}.zip)")
+            rc = 1
+            continue
+        d = diff_dirs(s.path, synced / name)
+        if d:
+            rc = 1
+            print(f"DRIFT    {name}:")
+            for line in d:
+                print(f"           {line}")
+        else:
+            print(f"ok       {name}")
+    for name in sorted(account - set(kit) - external):
+        print(f"unmanaged {name}: on the account, not in the kit (add to catalog.yml external: or import it)")
+    return rc
+
+
+# -------------------------------------------------------------------------- catalog
+
+def load_catalog() -> dict:
+    if not CATALOG_YML.exists():
+        return {}
+    return yaml.safe_load(CATALOG_YML.read_text(encoding="utf-8")) or {}
+
+
+def _cell(text: str) -> str:
+    return str(text).replace("|", "\\|").replace("\n", " ").strip()
+
+
+def render_catalog() -> str:
+    cat = load_catalog()
+    version = (KIT / "VERSION").read_text().strip()
+    lines = [f"# Skill catalog", "",
+             f"Generated by `kit.py catalog` from the tree and `catalog.yml`. Kit version {version}.",
+             "Edit `catalog.yml` or the skills, not this file.", ""]
+
+    for tier, root, title, reach in (
+        ("universal", UNIVERSAL, "Universal skills (claude.ai account)",
+         "web, phone, Cowork, cloud sessions, every signed-in terminal"),
+        ("plugin", PLUGIN_SKILLS, "Claude Code-only skills (plugin `sekond-code`)",
+         "terminals that added the marketplace"),
+    ):
+        skills = load_skills(root, tier)
+        lines += [f"## {title}", "", f"Reach: {reach}.", ""]
+        if not skills:
+            lines += ["_None yet._", ""]
+            continue
+        lines += ["| Skill | Description | Lines | Files |", "|---|---|---:|---:|"]
+        for s in skills:
+            files = sum(1 for p in s.path.rglob("*") if p.is_file())
+            lines.append(f"| `{s.name}` | {_cell(s.description[:160])} | {s.body_lines} | {files} |")
+        lines.append("")
+
+    ext = cat.get("external") or {}
+    if ext:
+        lines += ["## Skills and plugins the kit does not own", "",
+                  f"Inventory as of {cat.get('inventory_date', 'unknown')}. "
+                  "Decision legend: **keep** · **merge** (into a kit skill) · **move** (to a repo or tier) · "
+                  "**drop** · **review** (decide on /skill-doctor data; default named in Why).", "",
+                  "| Name | Source | Tier today | Decision | Why |", "|---|---|---|---|---|"]
+        for name, e in ext.items():
+            lines.append(f"| `{name}` | {_cell(e.get('source', ''))} | {_cell(e.get('tier', ''))} | "
+                         f"**{_cell(e.get('decision', ''))}** | {_cell(e.get('why', ''))} |")
+        lines.append("")
+    return "\n".join(lines)
+
+
+def cmd_catalog(check: bool) -> int:
+    text = render_catalog()
+    if check:
+        current = CATALOG_MD.read_text(encoding="utf-8") if CATALOG_MD.exists() else ""
+        if current != text:
+            print("catalog.md is stale; run `python3 kit.py catalog`")
+            return 1
+        print("catalog.md is current")
+        return 0
+    CATALOG_MD.write_text(text, encoding="utf-8")
+    print(f"wrote   {CATALOG_MD.relative_to(KIT)}")
+    return 0
+
+
+# ----------------------------------------------------------------------------- main
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("lint"); p.add_argument("--strict", action="store_true", help="warnings fail too")
+    sub.add_parser("package")
+    p = sub.add_parser("check"); p.add_argument("--synced", type=Path, default=SYNCED_DEFAULT)
+    p = sub.add_parser("catalog"); p.add_argument("--check", action="store_true")
+    a = ap.parse_args(argv)
+    if a.cmd == "lint":
+        return cmd_lint(a.strict)
+    if a.cmd == "package":
+        return cmd_package()
+    if a.cmd == "check":
+        return cmd_check(a.synced)
+    if a.cmd == "catalog":
+        return cmd_catalog(a.check)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

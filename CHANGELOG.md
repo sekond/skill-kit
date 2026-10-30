@@ -3,6 +3,7 @@
 ## 0.3.0 — 2026-10-30
 
 - Imported server-local skills: `fact-check` and `wattlas-linkedin-draft` into `plugins/sekond-code`, `find-skills` into `universal/`.
+- `post-setup.sh [--dry-run]`: shell version of the manual "enable auto-update" and "/skills" steps.
 - `setup.sh`: new `KEEP_LOCAL` list. `impeccable` (settings.json hooks, 24 MB), `video-lens` and `video-lens-gallery` (locate scripts under `~/.claude/skills`) are no longer moved aside. `caveman` stays out of the kit (duplicate of the account plugin, catalog decision: drop).
 
 ## 0.1.0 — 2026-10-30

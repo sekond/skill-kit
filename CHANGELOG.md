@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3 — 2026-10-31
+
+- New universal skill `phase-brief`: phase-by-phase briefs with the same fields per phase, two screens max, humanizer rules built in. First used for the Fieldwork pilot onboarding process.
+
 ## 0.3.2 — 2026-10-30
 
 - Docs, `setup.sh`, catalog: `/skill-doctor` moved into `/plugin` → Stats (works over Remote Control too).

@@ -76,7 +76,6 @@ PHASE 6 — Hand back to me
     - in this Claude Code session: `/plugin` → Marketplaces → sekond-skills → Enable auto-update
     - `/skills` → confirm the universal skills show under "claude.ai sync"
     - `/plugin` → Stats: skill usage and context cost (replaces `/skill-doctor`)
-    - on claude.ai: remove the caveman plugin (Customize → Plugins → caveman → ⋯ → Remove)
     - upload any zips from step 10
     - review and merge the ship-kit PR
 ```

@@ -45,9 +45,9 @@ external:
     why: "General-purpose de-AI pass; linkedin-humanizer is LinkedIn-specific. One description, low cost."
   caveman:
     source: Anthropic Directory plugin, 1 skill
-    tier: account plugin
+    tier: account plugin (removed 2026-11-01)
     decision: drop
-    why: "Novelty. Costs a description on every turn, on every surface. Remove on claude.ai (Customize → Plugins → ⋯ → Remove); re-add from the Directory if missed."
+    why: "Novelty. Costs a description on every turn, on every surface. Removed from claude.ai on 2026-11-01; re-add from the Directory if missed."
   cold-email:
     source: Anthropic Directory plugin, 5 skills
     tier: account plugin

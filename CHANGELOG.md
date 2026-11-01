@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4 — 2026-11-01
+
+- `caveman` removed from claude.ai: catalog records it, runbook step dropped.
+
 ## 0.3.3 — 2026-11-01
 
 - Imported `phase-brief` (new account skill, 2026-10-31) into `universal/`; `kit.py check` no longer reports it as unmanaged.

@@ -72,7 +72,7 @@ if [[ -d "$SKILLS" ]]; then
     n="$(basename "$d")"
     [[ "$n" == "synced" || "$n" == .* ]] && continue
     if [[ "$KEEP_LOCAL" == *" $n "* ]]; then ok "skills/$n stays (KEEP_LOCAL)"; continue; fi
-    run "mkdir -p '$BACKUP' && mv '$d' '$BACKUP/'"
+    run "mkdir -p '$BACKUP' && mv '${d%/}' '$BACKUP/'"  # no trailing slash: Git Bash refuses to move a junction as 'name/'
     warn "skills/$n → $BACKUP/ (import it into the kit if you still want it)"
     moved=1
   done

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.5 — 2026-11-01
+
+- `setup.sh`: stale skills are moved without the trailing slash. Git Bash on Windows refused `mv 'name/'` for a junction ("Not a directory"), so setup stopped at the first linked skill.
+- Imported from PC 1: `prospecting` and `copywriting` (coreyhaines31/marketingskills) and `minimalist-ui` (Leonxlnx/taste-skill) into `universal/`, as installed; `local-merge` into `plugins/sekond-code` (terminal-only: runs CI jobs, merges and deploys).
+
 ## 0.3.4 — 2026-11-01
 
 - `caveman` removed from claude.ai: catalog records it, runbook step dropped.

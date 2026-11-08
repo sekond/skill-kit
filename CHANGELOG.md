@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 — 2026-11-08
+
+- `plugins/sekond-code/new-app`: one command from any session on the homeserver (the `server`
+  session, typically) to a running autonomous build of a new application — grill the idea,
+  create `sekond/<name>` with ship-kit (`.ship-kit.yml` with areas and a `build:` block,
+  `CLAUDE.md`, changelog, version), sync, push, labels, start its Remote Control session at
+  once, then follow the new repo's `/build` skill from this session through the one `go`.
+  Needs ship-kit ≥ 1.5.0 and claude-config's `rc-up.sh`.
+
 ## 0.3.5 — 2026-11-01
 
 - `setup.sh`: stale skills are moved without the trailing slash. Git Bash on Windows refused `mv 'name/'` for a junction ("Not a directory"), so setup stopped at the first linked skill.

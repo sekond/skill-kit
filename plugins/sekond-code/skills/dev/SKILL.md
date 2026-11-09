@@ -24,8 +24,11 @@ word in this whole flow, `go`, at the `/build` gate.
 ## 0. Which repository
 
 ```bash
-ls -d ~/repos/<repo> 2>/dev/null || gh repo view sekond/<repo> --json name -q .name 2>/dev/null
+ls ~/repos | grep -ix -- '<repo>' || gh repo view sekond/<repo> --json name -q .name 2>/dev/null
 ```
+
+Use the folder's real case from then on (`Wattlas`, not `wattlas`): the build's service is
+named after it.
 
 - Neither exists: the request is a new app. Say so in one line and follow the `new-app`
   skill of this plugin with the same arguments (`cat` its SKILL.md and follow it). Stop here.

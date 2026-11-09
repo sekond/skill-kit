@@ -21,9 +21,10 @@ for d in ~/repos/*/; do [ -f "$d/.build/milestone" ] && echo "$(basename "$d"): 
 Otherwise:
 
 ```bash
-cd ~/repos/$ARGUMENTS && python3 scripts/build.py status
-systemctl --user is-active claude-build@$ARGUMENTS 2>/dev/null || systemctl --user is-active claude-build-$ARGUMENTS 2>/dev/null
-journalctl --user -u claude-build@$ARGUMENTS -n 8 --no-pager 2>/dev/null
+R=$(ls ~/repos | grep -ix -- "$ARGUMENTS" | head -1)   # the folder's real case: Wattlas for "wattlas"
+cd ~/repos/$R && python3 scripts/build.py status
+for u in claude-build@$R claude-build-$R claude-build@${R,,} claude-build-${R,,}; do systemctl --user is-active --quiet $u && echo "$u active" && U=$u; done
+journalctl --user -u ${U:-claude-build@$R} -n 8 --no-pager 2>/dev/null
 ```
 
 Print the board as `status` returns it (it is already formatted), then one line: whether the

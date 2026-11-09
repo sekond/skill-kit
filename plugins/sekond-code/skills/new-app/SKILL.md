@@ -76,7 +76,7 @@ python3 scripts/sync_labels.py
 
 Report the repo URL and that the session `<name>` exists in the app. Do not stop here.
 
-## 3. Build the first milestone, from here
+## 3. Plan the roadmap and build it, from here
 
 The orchestrator skill now exists in the new repo but is not loaded in this session. Load
 it as text and follow it to the letter, with the new repo as the working directory:
@@ -85,16 +85,17 @@ it as text and follow it to the letter, with the new repo as the working directo
 cat ~/repos/<name>/.claude/skills/build/SKILL.md
 ```
 
-Run its steps with `cd ~/repos/<name> &&` in front of every command, slug `v1`, and the
-grilled idea as the input — the grilling is done, so its step 1 reduces to writing
-`docs/prd/v1.md` from this conversation (`/to-spec` if installed). Make the first issue a
-**scaffold** (skeleton, schema or storage, test harness, dependency file, the dev-server
-command from `CLAUDE.md`) that every other issue is `Blocked by:`, so no worker starts on an
-empty repository. Print the gate exactly as that skill specifies, wait for `go`, then hand
-off: `cd ~/repos/<name> && python3 scripts/build.py start v1`.
+Run its steps with `cd ~/repos/<name> &&` in front of every command. The grilling is done,
+so its step 1 reduces to writing `docs/prd/v1.md` from this conversation (`/to-spec` if
+installed). Cut the roadmap into milestones as it says — for a new application usually
+three to five, starting with a walking skeleton whose first issue is the **scaffold**
+(skeleton, storage, test harness, dependency file, the dev-server command from
+`CLAUDE.md`) that every other issue of that milestone is `Blocked by:`. Print the gate
+exactly as that skill specifies, wait for `go`, then hand off with every milestone in
+order: `cd ~/repos/<name> && python3 scripts/build.py start '<m1>' '<m2>' …`.
 
 ## 4. Report
 
-Three lines: the repo URL, the `journalctl --user -u claude-build-<name> -f` command, the
-`Build: v1` tracking issue URL where the digest will appear. Then stop; the dispatcher owns
-the rest, and the user can continue in the `<name>` session later (`/ship`, `/build v2`).
+Three lines: the repo URL, the milestones page `https://github.com/sekond/<name>/milestones`
+(the roadmap and its progress), and `journalctl --user -u claude-build@<name> -f`. Then stop; the dispatcher owns
+the rest, and the user can continue in the `<name>` session later (`/ship`, `/build <next idea>`).

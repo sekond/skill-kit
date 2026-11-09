@@ -26,7 +26,8 @@ ls ~/repos/ship-kit/sync.py ~/claude-config/bin/rc-up.sh   # the kit and the ses
 gh repo view sekond/<name> >/dev/null 2>&1 && echo EXISTS   # must NOT print EXISTS
 ```
 
-If the repo exists, stop: say so and suggest `/build` inside its own session instead.
+If the repo exists, this is not a new app: follow the `dev` skill of this plugin instead
+(`/dev <name> <request>`), which prepares an existing repo and runs its build.
 
 ## 1. Grill the idea first
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0 — 2026-11-09
+
+- `plugins/sekond-code/dev`: `/dev <repo> <request>` from any homeserver session runs any
+  development request — feature, improvement, fix, extension — through the autonomous build of
+  an existing app. It finds or clones the repo, prepares it for the build once (areas, `build:`
+  block with `verify_main`, `try_it`, council; sync and labels, in a PR merged at the gate),
+  maps the code the request touches, then follows the repo's `/build` (ship-kit ≥ 1.13.0), which
+  sizes it as small, feature or big. A repo that does not exist goes to `new-app`.
+- `new-app` points to `/dev` when the repo already exists.
+
 ## 0.4.2 — 2026-11-09
 
 - `new-app`: plans a roadmap of milestones (ship-kit ≥ 1.7.0) instead of a single `v1`, starts

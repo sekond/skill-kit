@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1 — 2026-11-09
+
+- `plugins/sekond-code/build-status`: `/build-status <repo>` from any homeserver session (the
+  `server` session included) prints a build's status board, whether its dispatcher is running,
+  and the unpark command for parked issues. Repo skills such as `/status` exist only inside the
+  repo's own session; this one does not.
+
 ## 0.4.0 — 2026-11-08
 
 - `plugins/sekond-code/new-app`: one command from any session on the homeserver (the `server`

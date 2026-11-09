@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.2 — 2026-11-09
+
+- `new-app`: plans a roadmap of milestones (ship-kit ≥ 1.7.0) instead of a single `v1`, starts
+  them in order, and reports the milestones page as the place to follow progress.
+
 ## 0.4.1 — 2026-11-09
 
 - `plugins/sekond-code/build-status`: `/build-status <repo>` from any homeserver session (the

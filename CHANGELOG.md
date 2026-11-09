@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1 — 2026-11-09
+
+- `build-status` and `dev` find a repo folder whatever the case you type (`wattlas` →
+  `~/repos/Wattlas`). ship-kit 1.13.1 names the build service after the folder's real case;
+  `build-status` checks both the new and the old lowercase service name.
+
 ## 0.5.0 — 2026-11-09
 
 - `plugins/sekond-code/dev`: `/dev <repo> <request>` from any homeserver session runs any

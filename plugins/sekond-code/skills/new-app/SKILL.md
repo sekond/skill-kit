@@ -77,6 +77,23 @@ python3 scripts/sync_labels.py
 
 Report the repo URL and that the session `<name>` exists in the app. Do not stop here.
 
+## Push to the phone, once per machine
+
+Parks, pauses and finished milestones should reach the owner's phone, not wait until they look.
+If `~/.config/claude-build/notify_url` does not exist, set it up now, in the same turn as the
+rest (it is one line, not a question about the build):
+
+```bash
+test -s ~/.config/claude-build/notify_url && echo "push configured" || {
+  T="claude-build-$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+  mkdir -p ~/.config/claude-build && echo "https://ntfy.sh/$T" > ~/.config/claude-build/notify_url
+  echo "new topic: $T"; }
+```
+
+When a new topic was made, tell the owner in the gate: install the **ntfy** app, subscribe to
+that topic (it is the password: anyone who knows it reads the pushes), then
+`python3 scripts/build.py notify-test` in the repository sends a test push.
+
 ## 3. Plan the roadmap and build it, from here
 
 The orchestrator skill now exists in the new repo but is not loaded in this session. Load

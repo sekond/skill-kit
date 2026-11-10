@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.1 — 2026-11-10
+
+- `universal/humanizer` is removed again: the account's Anthropic Directory humanizer plugin
+  already reaches every signed-in terminal (`~/.claude/plugins/synced/`), the build machine
+  included, so a kit copy only adds a second skill with the same name. The catalog keeps the
+  plugin, and ship-kit's build roles call it as `humanizer:humanizer`.
+
 ## 0.7.0 — 2026-11-10
 
 - `universal/humanizer`: the kit's own humanizer. Rewrite mode returns the text without AI

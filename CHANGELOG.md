@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0 — 2026-11-10
+
+- `universal/humanizer`: the kit's own humanizer. Rewrite mode returns the text without AI
+  tells and keeps every fact, number, name and claim; review mode lists tells with a plainer
+  version and, in a build, classifies them as blocking (prominent UI text, README first
+  screen, untrue claims) or polish (follow-up). `references/tells.md` holds the catalogue
+  (bans and caps, English and German, UI text). It replaces the Anthropic Directory
+  humanizer plugin, which the catalog now marks to drop after the upload, and is what
+  ship-kit's worker and reviewer roles call.
+
 ## 0.6.0 — 2026-11-10
 
 - `dev` and `new-app` set up the machine's push channel once (`~/.config/claude-build/notify_url`,

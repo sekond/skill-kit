@@ -38,11 +38,11 @@ external:
     tier: account plugin
     decision: review
     why: "Default keep. If /plugin → Stats shows only post-writer, humanizer and repurposer invoked, fork those three into universal/ and drop the plugin (employee-advocacy and engager-analytics are team / Apify features)."
-  humanizer:
-    source: Anthropic Directory plugin, 1 skill
+  humanizer-plugin:
+    source: Anthropic Directory plugin "humanizer", 1 skill
     tier: account plugin
-    decision: keep
-    why: "General-purpose de-AI pass; linkedin-humanizer is LinkedIn-specific. One description, low cost."
+    decision: drop
+    why: "Replaced by the kit's own universal/humanizer (0.7.0), which the build roles use on every signed-in terminal. Disable the plugin after uploading the kit skill, so only one humanizer answers."
   caveman:
     source: Anthropic Directory plugin, 1 skill
     tier: account plugin (removed 2026-11-01)

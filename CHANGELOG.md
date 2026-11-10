@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 — 2026-11-10
+
+- `dev` and `new-app` set up the machine's push channel once (`~/.config/claude-build/notify_url`,
+  a random ntfy topic) and tell the owner how to subscribe, so parks, pauses and finished
+  milestones reach the phone (sekond/ship-kit#62; ship-kit ≥ 1.18.0 reads the file).
+
 ## 0.5.1 — 2026-11-09
 
 - `build-status` and `dev` find a repo folder whatever the case you type (`wattlas` →

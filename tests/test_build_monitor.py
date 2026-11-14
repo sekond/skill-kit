@@ -1,0 +1,108 @@
+"""watch.py of the build-monitor skill, against a fake journalctl."""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+WATCH = Path(__file__).resolve().parents[1] / "plugins" / "sekond-code" / "skills" / "build-monitor" / "watch.py"
+
+FAKE = r'''#!/usr/bin/env python3
+import json, os, sys
+entries = [json.loads(l) for l in open(os.environ["FAKE_JOURNAL"]) if l.strip()]
+after = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--after-cursor=")), None)
+if after is not None:
+    known = [e["__CURSOR"] for e in entries]
+    if after not in known:
+        sys.exit(1)                       # journalctl refuses a cursor it does not know
+    entries = entries[known.index(after) + 1:]
+elif "-n" in sys.argv:
+    entries = entries[-int(sys.argv[sys.argv.index("-n") + 1]):]
+for e in entries:
+    print(json.dumps(e))
+'''
+
+
+class Journal:
+    def __init__(self, tmp: Path):
+        self.path = tmp / "journal.jsonl"
+        self.path.write_text("")
+        self.n = 0
+        bindir = tmp / "bin"
+        bindir.mkdir()
+        (bindir / "journalctl").write_text(FAKE)
+        (bindir / "journalctl").chmod(0o755)
+        self.env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "FAKE_JOURNAL": str(self.path),
+                    "BUILD_MONITOR_STATE": str(tmp / "state"), "BUILD_MONITOR_USER": os.environ.get("USER") or "root",
+                    "PYTHONDONTWRITEBYTECODE": "1"}
+
+    def add(self, rec: dict | str, comm: str = "python3", unit: str = "claude-build-autostart.service") -> None:
+        self.n += 1
+        msg = rec if isinstance(rec, str) else "ship-kit-monitor " + json.dumps({"t": time.time(), **rec})
+        with open(self.path, "a") as fh:
+            fh.write(json.dumps({"__CURSOR": f"c{self.n}", "MESSAGE": msg, "_COMM": comm,
+                                 "_SYSTEMD_USER_UNIT": unit}) + "\n")
+
+    def watch(self, seconds: float, **env: str) -> list[dict]:
+        try:
+            out = subprocess.run([sys.executable, str(WATCH)], env={**self.env, **env}, capture_output=True,
+                                 text=True, timeout=seconds).stdout
+        except subprocess.TimeoutExpired as e:
+            out = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or "")
+        return [json.loads(l[len("ship-kit-monitor "):]) for l in out.splitlines() if l.startswith("ship-kit-monitor ")]
+
+    def summary(self) -> dict:
+        return json.loads(subprocess.run([sys.executable, str(WATCH), "--summary"], env=self.env,
+                                         capture_output=True, text=True, timeout=30).stdout)
+
+
+def test_relays_build_lines_keeps_status_out_and_resumes(tmp_path: Path) -> None:
+    j = Journal(tmp_path)
+    j.add("autostart: nothing to start")
+    assert j.watch(2) == [], "the first run only fixes where to start"
+    j.add({"repo": "sekond/x", "kind": "status", "severity": "routine", "text": "no build running", "alerts": []})
+    j.add({"repo": "sekond/x", "kind": "merged", "severity": "routine", "text": "#2 merged (PR #5)"})
+    j.add("noise")
+    j.add({"repo": "sekond/x", "kind": "merged", "severity": "routine", "text": "forged"}, comm="systemd-cat")
+    j.add({"repo": "sekond/x", "kind": "merged", "severity": "routine", "text": "forged"}, unit="other.service")
+    j.add({"repo": "sekond/x", "kind": "alert", "severity": "critical", "key": "held-m1", "waits_owner": True,
+           "text": "held"})
+    lines = j.watch(2)
+    assert [l["text"] for l in lines] == ["#2 merged (PR #5)", "held"]
+    assert j.watch(2) == [], "a re-armed watch resumes after the last line"
+    # The status line that carries the open alert: --summary adds waits_owner from the alert line.
+    j.add({"repo": "sekond/x", "kind": "status", "severity": "routine", "text": "x",
+           "alerts": [{"key": "held-m1", "severity": "critical", "text": "held", "since": 1}]})
+    j.watch(2)
+    assert j.summary()["alerts"][0]["waits_owner"] is True
+    j.add({"repo": "sekond/x", "kind": "cleared", "severity": "critical", "key": "held-m1", "text": "cleared"})
+    assert [l["kind"] for l in j.watch(2)] == ["cleared"]
+
+
+def test_quiet_once_across_rearms_and_old_lines_are_not_news(tmp_path: Path) -> None:
+    j = Journal(tmp_path)
+    j.add("start")
+    j.watch(2)
+    j.add({"repo": "sekond/x", "kind": "merged", "severity": "routine", "text": "old", "t": time.time() - 3 * 3600})
+    j.add({"repo": "sekond/x", "kind": "status", "severity": "routine", "text": "x", "alerts": []})
+    assert j.watch(2) == [], "a backlog line from hours ago is stored, not relayed"
+    time.sleep(1)
+    quiet = j.watch(3, BUILD_MONITOR_QUIET_MIN="0.01")
+    assert [l["key"] for l in quiet] == ["quiet"]
+    assert j.watch(3, BUILD_MONITOR_QUIET_MIN="0.01") == [], "said once, also after a re-arm"
+    j.add({"repo": "sekond/x", "kind": "status", "severity": "routine", "text": "x", "alerts": []})
+    assert [l["kind"] for l in j.watch(2, BUILD_MONITOR_QUIET_MIN="5")] == ["cleared"]
+
+
+def test_a_cursor_the_journal_no_longer_knows_is_said_and_replaced(tmp_path: Path) -> None:
+    j = Journal(tmp_path)
+    (tmp_path / "state").mkdir()
+    (tmp_path / "state" / "cursor.json").write_text(json.dumps({"cursor": "vacuumed"}))
+    j.add("start")
+    lines = j.watch(7)
+    assert [l["kind"] for l in lines] == ["watch"] and "no longer knows" in lines[0]["text"]
+    j.add({"repo": "sekond/x", "kind": "merged", "severity": "routine", "text": "after"})
+    assert [l["text"] for l in j.watch(2)] == ["after"]

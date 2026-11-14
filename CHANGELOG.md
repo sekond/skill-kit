@@ -8,7 +8,9 @@
   out of the chat, and raises a `quiet` alert when the build user's timer has written nothing
   for 11 minutes. The chat relays routine lines, pushes critical alerts through the Claude app
   (with a night rule), re-arms itself from an hourly scheduled task, and answers `status` and
-  `ready?`. Report only. Needs ship-kit 1.45 on the build side.
+  `ready?`. Report only. Only lines from the build's own units count; a backlog after an outage is
+  not relayed as news; a cursor the journal dropped is said once. Needs ship-kit 1.45 on the build
+  side (1.46 for the retro's issue references).
 - `build-status` is removed: it read the owner's own clone, which is stale since builds run as
   `claude-build` (#11). `/dev` points to `/sekond-code:build-monitor status`.
 

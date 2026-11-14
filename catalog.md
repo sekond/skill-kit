@@ -29,7 +29,7 @@ Reach: terminals that added the marketplace.
 
 | Skill | Description | Lines | Files |
 |---|---|---:|---:|
-| `build-status` | Show the state of an autonomous build (ship-kit scripts/build.py) of any repo under ~/repos from whatever session you are in — the status board, parked issues, | 27 | 1 |
+| `build-monitor` | Turn this chat into the build monitor, the one place where the owner follows every autonomous build on the homeserver (ship-kit builds run as the Unix user clau | 75 | 2 |
 | `dev` | Run any development request through the autonomous build from any homeserver session — a feature, an improvement, a fix or an extension of an existing app under | 121 | 1 |
 | `fact-check` | Systematic claim-by-claim verification for any content before it ships. Modeled on professional fact-checking desks (The New Yorker, ProPublica, IFCN standards) | 30 | 1 |
 | `local-merge` | Use when a PR's GitHub Actions checks were refused (failed in seconds with no steps, billing or spending-limit annotation) and the PR still needs its checks, a | 98 | 1 |

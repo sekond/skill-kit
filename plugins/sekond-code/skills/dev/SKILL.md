@@ -133,5 +133,5 @@ in that repository, `start` queues the new milestones after it; say so.
 
 Three lines: what was planned (size and milestones), the milestones page
 `https://github.com/sekond/<repo>/milestones`, and how to follow it
-(`cd ~/repos/<repo> && python3 scripts/build.py watch`, or `/build-status <repo>`). Then stop;
+(`cd ~/repos/<repo> && python3 scripts/build.py watch`, or `/sekond-code:build-monitor status`). Then stop;
 the dispatcher owns the rest.

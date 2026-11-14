@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.1 — 2026-11-14
+
+- `build-monitor`: `--summary` takes `waits_owner` from ship-kit's status line (1.46), so an
+  alert already open when the monitor starts is still pushed at night. A `journalctl` that fails
+  twice in a row (lost `adm` access, say) raises one `watch` alert instead of a later `quiet`
+  that blames the build timer. From the review of #13.
+
 ## 0.8.0 — 2026-11-14
 
 - `build-monitor` (plugin): turns a chat into the build monitor, the one place where the owner

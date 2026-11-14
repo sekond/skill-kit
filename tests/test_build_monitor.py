@@ -16,8 +16,9 @@ entries = [json.loads(l) for l in open(os.environ["FAKE_JOURNAL"]) if l.strip()]
 after = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--after-cursor=")), None)
 if after is not None:
     known = [e["__CURSOR"] for e in entries]
-    if after not in known:
-        sys.exit(1)                       # journalctl refuses a cursor it does not know
+    if after not in known:                # as journalctl does for a cursor it cannot seek to
+        print("Failed to seek to cursor: Invalid argument", file=sys.stderr)
+        sys.exit(1)
     entries = entries[known.index(after) + 1:]
 elif "-n" in sys.argv:
     entries = entries[-int(sys.argv[sys.argv.index("-n") + 1]):]
@@ -103,6 +104,39 @@ def test_a_cursor_the_journal_no_longer_knows_is_said_and_replaced(tmp_path: Pat
     (tmp_path / "state" / "cursor.json").write_text(json.dumps({"cursor": "vacuumed"}))
     j.add("start")
     lines = j.watch(7)
-    assert [l["kind"] for l in lines] == ["watch"] and "no longer knows" in lines[0]["text"]
+    assert [l["kind"] for l in lines] == ["watch"] and "refused where the watch stopped" in lines[0]["text"]
     j.add({"repo": "sekond/x", "kind": "merged", "severity": "routine", "text": "after"})
     assert [l["text"] for l in j.watch(2)] == ["after"]
+
+
+def test_a_journal_that_keeps_failing_raises_one_alert_and_status_waits_owner_wins(tmp_path: Path) -> None:
+    j = Journal(tmp_path)
+    broken = tmp_path / "broken"
+    broken.mkdir()
+    (broken / "journalctl").write_text("#!/bin/sh\necho 'No journal files were opened due to insufficient permissions.' >&2\nexit 1\n")
+    (broken / "journalctl").chmod(0o755)
+    lines = j.watch(12, PATH=f"{broken}:{os.environ['PATH']}")
+    assert [l["key"] for l in lines if l["kind"] == "alert"] == ["watch"] and "insufficient permissions" in lines[0]["text"]
+    # waits_owner in the status line wins over what the watch saw (an alert open before it started)
+    j.add("start")
+    j.watch(2)
+    j.add({"repo": "sekond/x", "kind": "status", "severity": "routine", "text": "x",
+           "alerts": [{"key": "gh-login", "severity": "critical", "text": "login", "since": 1, "waits_owner": True}]})
+    j.watch(2)
+    assert j.summary()["alerts"][0]["waits_owner"] is True
+
+
+def test_one_failed_read_keeps_the_cursor_and_loses_no_line(tmp_path: Path) -> None:
+    j = Journal(tmp_path)
+    j.add("start")
+    j.watch(2)
+    flaky = tmp_path / "flaky"
+    flaky.mkdir()
+    (flaky / "journalctl").write_text(f"""#!/bin/sh
+if [ ! -f {tmp_path}/failed-once ]; then touch {tmp_path}/failed-once; echo 'Connection timed out' >&2; exit 1; fi
+exec {tmp_path}/bin/journalctl "$@"
+""")
+    (flaky / "journalctl").chmod(0o755)
+    j.add({"repo": "sekond/x", "kind": "merged", "severity": "routine", "text": "written meanwhile"})
+    lines = j.watch(8, PATH=f"{flaky}:{os.environ['PATH']}")
+    assert [l["text"] for l in lines] == ["written meanwhile"], "a passing failure neither skips a line nor says so"

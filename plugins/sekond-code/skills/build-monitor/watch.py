@@ -82,7 +82,9 @@ def read_new(uid: int, cursor: str | None) -> tuple[list[dict], str | None, str]
     args += [f"--after-cursor={cursor}"] if cursor else ["-n", "1"]
     proc = subprocess.run(args, capture_output=True, text=True, timeout=300)
     if proc.returncode != 0:
-        return [], (None if cursor else cursor), (proc.stderr.strip() or f"exit {proc.returncode}")[:300]
+        error = (proc.stderr.strip() or f"exit {proc.returncode}")[:300]
+        # Only a cursor journalctl cannot seek to is dropped; any other failure keeps it for the next try.
+        return [], (None if cursor and "cursor" in error.lower() else cursor), error
     entries = []
     for line in proc.stdout.splitlines():
         try:

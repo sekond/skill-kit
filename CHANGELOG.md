@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.8.0 — 2026-11-14
+
+- `build-monitor` (plugin): turns a chat into the build monitor, the one place where the owner
+  follows every build on the homeserver (sekond/ship-kit#159, #12). `watch.py` follows the build
+  user's journal for ship-kit's monitor lines, resumes from a saved cursor, keeps `status` lines
+  out of the chat, and raises a `quiet` alert when the build user's timer has written nothing
+  for 11 minutes. The chat relays routine lines, pushes critical alerts through the Claude app
+  (with a night rule), re-arms itself from an hourly scheduled task, and answers `status` and
+  `ready?`. Report only. Only lines from the build's own units count; a backlog after an outage is
+  not relayed as news; a cursor the journal dropped is said once. Needs ship-kit 1.45 on the build
+  side (1.46 for the retro's issue references).
+- `build-status` is removed: it read the owner's own clone, which is stale since builds run as
+  `claude-build` (#11). `/dev` points to `/sekond-code:build-monitor status`.
+
 ## 0.7.1 — 2026-11-10
 
 - `universal/humanizer` is removed again: the account's Anthropic Directory humanizer plugin

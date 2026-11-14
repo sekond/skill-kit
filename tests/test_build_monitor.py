@@ -103,6 +103,23 @@ def test_a_cursor_the_journal_no_longer_knows_is_said_and_replaced(tmp_path: Pat
     (tmp_path / "state" / "cursor.json").write_text(json.dumps({"cursor": "vacuumed"}))
     j.add("start")
     lines = j.watch(7)
-    assert [l["kind"] for l in lines] == ["watch"] and "no longer knows" in lines[0]["text"]
+    assert [l["kind"] for l in lines] == ["watch"] and "refused where the watch stopped" in lines[0]["text"]
     j.add({"repo": "sekond/x", "kind": "merged", "severity": "routine", "text": "after"})
     assert [l["text"] for l in j.watch(2)] == ["after"]
+
+
+def test_a_journal_that_keeps_failing_raises_one_alert_and_status_waits_owner_wins(tmp_path: Path) -> None:
+    j = Journal(tmp_path)
+    broken = tmp_path / "broken"
+    broken.mkdir()
+    (broken / "journalctl").write_text("#!/bin/sh\necho 'No journal files were opened due to insufficient permissions.' >&2\nexit 1\n")
+    (broken / "journalctl").chmod(0o755)
+    lines = j.watch(12, PATH=f"{broken}:{os.environ['PATH']}")
+    assert [l["key"] for l in lines if l["kind"] == "alert"] == ["watch"] and "insufficient permissions" in lines[0]["text"]
+    # waits_owner in the status line wins over what the watch saw (an alert open before it started)
+    j.add("start")
+    j.watch(2)
+    j.add({"repo": "sekond/x", "kind": "status", "severity": "routine", "text": "x",
+           "alerts": [{"key": "gh-login", "severity": "critical", "text": "login", "since": 1, "waits_owner": True}]})
+    j.watch(2)
+    assert j.summary()["alerts"][0]["waits_owner"] is True

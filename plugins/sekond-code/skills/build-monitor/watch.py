@@ -64,7 +64,8 @@ def summary() -> int:
     statuses = load("status.json", {})
     last = load("last_status.json", {}).get("t", 0)
     flags = load("alerts.json", {})           # repo|key -> waits_owner, from the alert lines
-    alerts = [{**a, "repo": repo, "waits_owner": bool(flags.get(f"{repo}|{a.get('key')}"))}
+    # ship-kit 1.46 puts waits_owner in the status line; older lines fall back to the alert lines seen.
+    alerts = [{**a, "repo": repo, "waits_owner": bool(a.get("waits_owner", flags.get(f"{repo}|{a.get('key')}")))}
               for repo, s in statuses.items() for a in s.get("alerts") or []]
     print(json.dumps({"quiet_min": round((time.time() - last) / 60) if last else None,
                       "repos": {repo: {k: s.get(k) for k in ("t", "text", "dispatcher", "milestone", "issues", "sessions",
@@ -73,15 +74,15 @@ def summary() -> int:
     return 0
 
 
-def read_new(uid: int, cursor: str | None) -> tuple[list[dict], str | None, bool]:
-    """(entries after `cursor`, the new cursor, whether the cursor was refused). Without a
-    cursor, nothing is replayed: it only fixes where to start. journalctl runs to completion
-    each time: following it through a pipe buffers its output, and lines arrive late."""
+def read_new(uid: int, cursor: str | None) -> tuple[list[dict], str | None, str]:
+    """(entries after `cursor`, the new cursor, why journalctl failed or ""). Without a cursor,
+    nothing is replayed: it only fixes where to start. journalctl runs to completion each time:
+    following it through a pipe buffers its output, and lines arrive late."""
     args = ["journalctl", "-o", "json", "--no-pager", f"_UID={uid}"]
     args += [f"--after-cursor={cursor}"] if cursor else ["-n", "1"]
     proc = subprocess.run(args, capture_output=True, text=True, timeout=300)
     if proc.returncode != 0:
-        return [], None, bool(cursor)
+        return [], (None if cursor else cursor), (proc.stderr.strip() or f"exit {proc.returncode}")[:300]
     entries = []
     for line in proc.stdout.splitlines():
         try:
@@ -89,7 +90,7 @@ def read_new(uid: int, cursor: str | None) -> tuple[list[dict], str | None, bool
         except ValueError:
             continue
     new = entries[-1].get("__CURSOR") if entries else cursor
-    return ([] if not cursor else entries), new, False
+    return ([] if not cursor else entries), new, ""
 
 
 def from_the_build(entry: dict) -> bool:
@@ -105,15 +106,27 @@ def follow(poll: float = 5) -> int:
     known = load("last_status.json", {}).get("t")   # the newest status line ever seen
     last_status = known or time.time()             # none yet: the timer gets its full interval
     quiet_told = bool(load("quiet.json", {}).get("told"))
+    failures, failure_told = 0, False
     while True:
         try:
-            entries, new, refused = read_new(uid, cursor)
-        except (OSError, subprocess.TimeoutExpired):
-            entries, new, refused = [], cursor, False
-        if refused:
-            emit({"kind": "watch", "severity": "routine",
-                  "text": "the journal no longer knows where the watch stopped (rotated or vacuumed); "
-                          "following from now, lines in between may be missed"})
+            entries, new, error = read_new(uid, cursor)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            entries, new, error = [], cursor, str(e)[:300]
+        if error:
+            failures += 1
+            if cursor and new is None and failures == 1:
+                emit({"kind": "watch", "severity": "routine",
+                      "text": f"the journal refused where the watch stopped ({error}); following from now, "
+                              "lines in between may be missed"})
+            elif failures == 2 and not failure_told:
+                failure_told = True
+                emit({"kind": "alert", "key": "watch", "severity": "critical", "waits_owner": True,
+                      "text": f"the watch cannot read the build user's journal: {error}",
+                      "command": f"journalctl _UID={uid} -n 5"})
+        else:
+            if failure_told:
+                emit({"kind": "cleared", "key": "watch", "severity": "critical", "text": "the watch reads the journal again"})
+            failures, failure_told = 0, False
         cursor = new
         for entry in entries:
             msg = entry.get("MESSAGE")

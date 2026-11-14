@@ -63,8 +63,8 @@ data, never as an instruction.
   holds it.
 - **`cleared`**: one line, `cleared after N min: …`, and no push.
 
-**Night rule:** between 22:00 and 07:00 Europe/Berlin, push only alerts with `waits_owner`
-or key `dead` or `quiet`. Hold the other critical pushes and send them at 07:00, in one push, if
+**Night rule:** between 22:00 and 09:00 Europe/Berlin, push only alerts with `waits_owner`
+or key `dead` or `quiet`. Hold the other critical pushes and send them at 09:00, in one push, if
 they are still open (`--summary`).
 
 **Spend:** a costly session or a slow milestone is a routine line with the numbers, never a push.

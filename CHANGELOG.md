@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.2 — 2026-11-15
+
+- `build-monitor`: the `quiet` alert's command is one the owner's account can run
+  (`journalctl _UID=<build user> _SYSTEMD_USER_UNIT=claude-build-autostart.service`), not `systemctl --machine`,
+  which it is refused (#15).
+
 ## 0.8.1 — 2026-11-14
 
 - `build-monitor`: `--summary` takes `waits_owner` from ship-kit's status line (1.46), so an

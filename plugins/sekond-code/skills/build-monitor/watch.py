@@ -169,7 +169,8 @@ def follow(poll: float = 5) -> int:
             emit({"kind": "alert", "key": "quiet", "severity": "critical", "waits_owner": True,
                   "text": f"no status line from the build user's timer for {int(QUIET_MIN)} min: "
                           "the timer, its user manager or the homeserver may be down",
-                  "command": "systemctl --machine=claude-build@ --user list-timers"})
+                  # Readable from the owner's account (adm group); `systemctl --machine` is not.
+                  "command": f"journalctl _UID={uid} _SYSTEMD_USER_UNIT=claude-build-autostart.service -n 20 --no-pager"})
         time.sleep(poll)
 
 

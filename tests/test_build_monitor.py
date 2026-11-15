@@ -93,6 +93,7 @@ def test_quiet_once_across_rearms_and_old_lines_are_not_news(tmp_path: Path) -> 
     time.sleep(1)
     quiet = j.watch(3, BUILD_MONITOR_QUIET_MIN="0.01")
     assert [l["key"] for l in quiet] == ["quiet"]
+    assert quiet[0]["command"].startswith("journalctl _UID=") and "claude-build-autostart.service" in quiet[0]["command"]
     assert j.watch(3, BUILD_MONITOR_QUIET_MIN="0.01") == [], "said once, also after a re-arm"
     j.add({"repo": "sekond/x", "kind": "status", "severity": "routine", "text": "x", "alerts": []})
     assert [l["kind"] for l in j.watch(2, BUILD_MONITOR_QUIET_MIN="5")] == ["cleared"]

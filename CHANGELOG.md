@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.3 — 2026-11-17
+
+- `new-app` (sekond-code 0.7.3): a new repository sets `build.start: autostart`, and the flow ends
+  at the merge of the confirmed build contract. The build user's timer clones it by itself
+  (sekond/server#7) and starts it, so the owner's one word stays `go`. It no longer runs
+  `build.py start`, which a privileged owner user is refused, and the report names the build user's journal.
+
 ## 0.8.2 — 2026-11-15
 
 - `build-monitor`: the `quiet` alert's command is one the owner's account can run

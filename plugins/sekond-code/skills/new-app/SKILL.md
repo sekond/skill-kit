@@ -57,7 +57,12 @@ Write, in this order:
   build:
     workers: <number of areas, capped at 3>
     verify_main: <the test command>
+    start: autostart
   ```
+  `start: autostart` is what makes the build start by itself: the build user's timer clones
+  every `sekond` repository that sets it (sekond/server#7) within 5 minutes of its push to
+  `main`, and starts the milestones once the confirmed build contract is merged. Never run
+  `build.py start` from this session: the owner's user is privileged and `start` refuses it.
   Only when the stack deploys on push to `main` without `/ship`: say so and ask whether to
   gate the deploy on `VERSION` (recommended) or set `build.allow_main_deploy: true`.
 - `CLAUDE.md` — five to ten lines: stack, how to install, run and test, one or two rules the
@@ -109,11 +114,15 @@ installed). Cut the roadmap into milestones as it says — for a new application
 three to five, starting with a walking skeleton whose first issue is the **scaffold**
 (skeleton, storage, test harness, dependency file, the dev-server command from
 `CLAUDE.md`) that every other issue of that milestone is `Blocked by:`. Print the gate
-exactly as that skill specifies, wait for `go`, then hand off with every milestone in
-order: `cd ~/repos/<name> && python3 scripts/build.py start '<m1>' '<m2>' …`.
+exactly as that skill specifies, wait for `go`, then follow its hand-off for
+`build.start: autostart`: confirm the contract, merge the PRD PR, and stop there. The build
+user's timer starts the milestones. The gate's `Needs` line has no setup step for the owner:
+the clone appears by itself.
 
 ## 4. Report
 
 Three lines: the repo URL, the milestones page `https://github.com/sekond/<name>/milestones`
-(the roadmap and its progress), and `journalctl --user -u claude-build@<name> -f`. Then stop; the dispatcher owns
+(the roadmap and its progress), and the build user's live log,
+`journalctl _UID=$(id -u claude-build) _SYSTEMD_USER_UNIT=claude-build@<name>.service -f`
+(the first `Build: <milestone>` issue appears within about 10 minutes of the merge: up to 5 for the clone, up to 5 for the start). Then stop; the dispatcher owns
 the rest, and the user can continue in the `<name>` session later (`/ship`, `/build <next idea>`).

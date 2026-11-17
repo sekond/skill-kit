@@ -77,22 +77,12 @@ python3 scripts/sync_labels.py
 
 Report the repo URL and that the session `<name>` exists in the app. Do not stop here.
 
-## Push to the phone, once per machine
+## Build events reach the phone through the monitor chat
 
-Parks, pauses and finished milestones should reach the owner's phone, not wait until they look.
-If `~/.config/claude-build/notify_url` does not exist, set it up now, in the same turn as the
-rest (it is one line, not a question about the build):
-
-```bash
-test -s ~/.config/claude-build/notify_url && echo "push configured" || {
-  T="claude-build-$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')"
-  mkdir -p ~/.config/claude-build && echo "https://ntfy.sh/$T" > ~/.config/claude-build/notify_url
-  echo "new topic: $T"; }
-```
-
-When a new topic was made, tell the owner in the gate: install the **ntfy** app, subscribe to
-that topic (it is the password: anyone who knows it reads the pushes), then
-`python3 scripts/build.py notify-test` in the repository sends a test push.
+Parks, pauses and finished milestones reach the owner through the standing build monitor chat
+(`/sekond-code:build-monitor`), which pushes critical alerts through the Claude app. Set up no
+push app, topic or URL: ship-kit has no other channel (1.54.0). In the gate, say that the
+monitor chat shows this build.
 
 ## 3. Plan the roadmap and build it, from here
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.3 — 2026-11-17
+
+- `dev` and `new-app` no longer set up an ntfy topic in `~/.config/claude-build/notify_url` or
+  point to `build.py notify-test`. The owner ruled out push apps (sekond/ship-kit#159), and
+  ship-kit 1.54.0 (sekond/ship-kit#221) removes the push channel. Build events reach the phone
+  only through the build monitor chat.
+
 ## 0.8.2 — 2026-11-15
 
 - `build-monitor`: the `quiet` alert's command is one the owner's account can run

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.4 — 2026-11-18
+
+- README: the plugin manifest `version` is the plugin's own counter, bumped when a release changes
+  `plugins/sekond-code/`, not a copy of `VERSION` (0.7.3 next to kit 0.8.3 is correct). A test now
+  checks that it is a valid version and that the marketplace entry points at the manifest.
+
 ## 0.8.3 — 2026-11-17
 
 - `dev` and `new-app` no longer set up an ntfy topic in `~/.config/claude-build/notify_url` or

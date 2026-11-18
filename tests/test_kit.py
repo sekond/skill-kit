@@ -145,3 +145,18 @@ def test_catalog_check_detects_stale(tmp_path, monkeypatch, capsys):
     assert kit.cmd_catalog(check=True) == 1
     assert kit.cmd_catalog(check=False) == 0
     assert kit.cmd_catalog(check=True) == 0
+
+
+def test_plugin_manifest_matches_marketplace():
+    # The manifest version is the plugin's own counter (bumped when plugins/sekond-code changes),
+    # so it is NOT compared with VERSION. It only has to be a valid x.y.z that Claude Code can compare.
+    import json
+    import re
+    market = json.loads((kit.KIT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+    root = market.get("metadata", {}).get("pluginRoot", ".")
+    assert market["plugins"]
+    for entry in market["plugins"]:
+        src = (kit.KIT / entry["source"]).resolve()
+        manifest = json.loads((src / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+        assert manifest["name"] == entry["name"], root
+        assert re.fullmatch(r"\d+\.\d+\.\d+", manifest["version"]), manifest["version"]

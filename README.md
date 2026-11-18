@@ -56,7 +56,11 @@ it on the server after each upload.
 4. Universal skill: `python3 kit.py package`, upload `dist/<name>.zip` on claude.ai
    (Settings → Skills; replace the existing skill of the same name). Terminals pick it up
    on their next sync; `kit.py check` goes green.
-5. Plugin skill: nothing else. Bump `plugins/sekond-code/.claude-plugin/plugin.json`
-   `version` with the kit; marketplaces added from git auto-update when enabled.
+5. Plugin skill: nothing else, except that a release which changes anything under
+   `plugins/sekond-code/` also bumps `plugins/sekond-code/.claude-plugin/plugin.json`
+   `version` (Claude Code updates a plugin only when this number grows). It is the plugin's own
+   counter, one patch step per such release, not a copy of `VERSION`: a release that only touches
+   `universal/` leaves it alone, so the two drift apart on purpose (kit 0.8.3, plugin 0.7.3).
+   Marketplaces added from git auto-update when enabled.
 
 Hand the whole setup to Claude Code with the prompts in `docs/RUNBOOK.md`. See `docs/MIGRATION.md` for the one-time setup per machine and the cleanup plan.

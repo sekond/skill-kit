@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.9.0 — 2026-11-18
+
+The new build process (owner's decision of 2026-11-18, sekond/skill-kit#19): builds are for new
+projects and multi-issue jobs; one milestone is one run of ship-kit's serial loop
+`scripts/build_serial.py`, started by the repo's `/build` after the owner's `go` as the owner's own
+user unit `claude-build-serial-<repo>`. No second Unix user, autostart timer, contract page,
+monitor chat or push channel.
+
+- `dev`: starts with a size gate. A small change (fewer than three issues, no new project) goes to
+  one `/issue` session in the repo; a new project or a multi-issue job goes to the repo's `/build`.
+  The owner overrules in one word. The readiness check looks for `scripts/build_serial.py` and
+  `build.required_checks`.
+- `new-app`: no `build.workers`, no monitor-chat text, one milestone per `/build` run; it names
+  `build.required_checks` and hands over to `/build`.
+- `build-status` is back, reading the serial loop: `systemctl --user is-active`, `journalctl --user`
+  for `claude-build-serial-<repo>`, `<repo>/.build/logs` and the tracking issue's summary comment.
+- `build-monitor` stays for now, with a notice at its top that it belongs to the old dispatcher and
+  will be removed after one real Wattlas milestone has run through the new loop.
+- A test fails when a skill other than `build-monitor` mentions `claude-build-setup`, `autostart`
+  or `ntfy`.
+
 ## 0.8.4 — 2026-11-18
 
 - README: the plugin manifest `version` is the plugin's own counter, bumped when a release changes

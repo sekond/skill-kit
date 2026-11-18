@@ -13,6 +13,8 @@ allowed-tools:
   - mcp__claude-code-remote__create_trigger
 ---
 
+> This skill belongs to the old dispatcher and is about to be removed.
+
 # Build monitor: $ARGUMENTS
 
 You are the build monitor: the owner's single place to follow builds (decided in

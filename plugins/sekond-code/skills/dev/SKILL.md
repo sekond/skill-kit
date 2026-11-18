@@ -1,6 +1,6 @@
 ---
 name: dev
-description: "Run any development request through the autonomous build from any homeserver session — a feature, an improvement, a fix or an extension of an existing app under ~/repos, or a new app. Finds the repo, prepares it for the build the first time, maps the code the request touches, then runs the repo's /build (which sizes it: small, feature or big) up to the owner's go. Use when the user says \"/dev\", \"change X in <app>\", \"add Y to <app>\", \"fix Z in <app>\"."
+description: "Run any development request on a repo under ~/repos from any homeserver session — a feature, an improvement, a fix or a new app. Sizes it first: a small change (fewer than three issues, no new project) goes to ONE /issue session in the repo; a new project or a multi-issue job goes to the repo's /build, up to the owner's go. Use when the user says \"/dev\", \"change X in <app>\", \"add Y to <app>\", \"fix Z in <app>\"."
 argument-hint: "<repo> <the request, in a sentence or two>"
 disable-model-invocation: true
 allowed-tools:
@@ -18,8 +18,7 @@ allowed-tools:
 
 The first word of `$ARGUMENTS` is the repository (a folder under `~/repos`, which is also
 `sekond/<repo>`); the rest is the request. Everything runs from this session, whatever repo
-it was started in: prefix every command with `cd ~/repos/<repo> &&`. The owner says one
-word in this whole flow, `go`, at the `/build` gate.
+it was started in: prefix every command with `cd ~/repos/<repo> &&`.
 
 ## 0. Which repository
 
@@ -27,14 +26,13 @@ word in this whole flow, `go`, at the `/build` gate.
 ls ~/repos | grep -ix -- '<repo>' || gh repo view sekond/<repo> --json name -q .name 2>/dev/null
 ```
 
-Use the folder's real case from then on (`Wattlas`, not `wattlas`): the build's service is
-named after it.
+Use the folder's real case from then on (`Wattlas`, not `wattlas`).
 
 - Neither exists: the request is a new app. Say so in one line and follow the `new-app`
   skill of this plugin with the same arguments (`cat` its SKILL.md and follow it). Stop here.
 - Only on GitHub: `cd ~/repos && gh repo clone sekond/<repo>`.
-- No first word that names a repo (the user wrote only a request): list
-  `ls ~/repos` and pick the one the request is about; if two fit, ask which in one question.
+- No first word that names a repo: `ls ~/repos` and pick the one the request is about; if
+  two fit, ask which in one question.
 
 Then bring it up to date, without touching work in progress:
 
@@ -45,83 +43,91 @@ cd ~/repos/<repo> && git status --short && git switch main && git pull --rebase
 Uncommitted changes or another branch checked out: stop and say what is there. Never stash
 or discard someone's work.
 
-## 1. Ready for the build?
+## 1. Size gate
+
+A build costs a milestone's worth of sessions. Decide before anything else:
+
+- **Small:** fewer than three issues' worth of work, no new project. One `/issue` session.
+- **Big:** a new project, or a job of three or more issues. The repo's `/build`.
+
+Map the code the request touches first (an `Explore` agent, read-only: modules, routes, tables,
+tests; file paths and a few lines, no dumps), then decide. State the verdict in one line with
+the reason, for example `Small: one handler and its test, one issue.` The owner can overrule in
+one word: `small` or `build`. Follow the word.
+
+## 2a. Small: one /issue session
+
+Start no build. File one issue in the repo (`gh issue create -R sekond/<repo>`: what and why,
+the files from the map, acceptance criteria, labels as the repo uses them). Then load the
+repo's `/issue` skill as text and follow it to the letter for that issue, with the repo as
+working directory:
+
+```bash
+cat ~/repos/<repo>/.claude/skills/issue/SKILL.md
+```
+
+Its plan gate and merge rules apply. Report the PR and stop.
+
+If the repo has no `.claude/skills/issue/SKILL.md`, it has not adopted ship-kit: say so and
+offer `python3 ~/repos/ship-kit/sync.py .` (see step 1), then continue.
+
+## 2b. Big: the repo's /build
+
+### Ready for the build?
 
 ```bash
 cd ~/repos/<repo>
 test -f .ship-kit.yml && echo kit
-python3 -c "import yaml,sys; c=yaml.safe_load(open('.ship-kit.yml')); b=c.get('build') or {}; print('areas', len(c.get('area_labels') or []), 'build', bool(b), 'verify', bool(b.get('verify_main')), 'try_it', bool(b.get('try_it')))"
-test -f scripts/build.py && echo dispatcher
+python3 -c "import yaml; c=yaml.safe_load(open('.ship-kit.yml')); b=c.get('build') or {}; print('areas', len(c.get('area_labels') or []), 'verify', bool(b.get('verify_main')), 'try_it', bool(b.get('try_it')), 'required_checks', b.get('required_checks'))"
+test -f scripts/build_serial.py && echo serial-loop
 python3 ~/repos/ship-kit/sync.py --check . ; echo "sync exit $?"
 ```
 
 Ready means: `.ship-kit.yml` with three to five `area_labels`, a `build:` block with
-`verify_main` and `try_it`, `scripts/build.py` present, and no drift. If anything is missing,
-prepare the repository first — this happens once per repository:
+`verify_main`, `try_it` and `required_checks` (the CI job names that must pass), `scripts/build_serial.py`
+present, and no drift. If anything is missing, prepare the repository first (once per repository):
 
-- **No `.ship-kit.yml` at all:** read the code to find the stack, how it installs, runs and is
+- **No `.ship-kit.yml` at all:** read the code for the stack, how it installs, runs and is
   tested, and whether pushes to `main` deploy. Write `.ship-kit.yml` as the `new-app` skill
-  describes (project, repo, notes file, `verify_command`, `draft_prs: true`, `extra_allow`), and
-  a short `CLAUDE.md` if there is none.
-- **Areas:** three to five nouns that partition this codebase, from its directory layout
-  (`api`, `web`, `data`, `repo` is the common shape). Keep existing area labels if the repo has
-  them.
-- **`build:` block:** `workers` (number of areas, capped at 3), `verify_main` (the test
-  command that must stay green on `main`), `try_it` (the exact commands to run the app and
-  where to look, quoted in YAML), and `council: {spec: true, risky_merge: true, risky_paths: [...],
-  url: http://100.114.85.108:3020}` with risky paths from this codebase (migrations, auth,
-  anything that deletes data).
-- If pushes to `main` deploy without `/ship`, say so in the gate: the build refuses to run
-  until it is gated on `VERSION` or `build.allow_main_deploy: true` is set by the owner.
+  describes, and a short `CLAUDE.md` if there is none.
+- **Areas:** three to five nouns that partition this codebase (`api`, `web`, `data`, `repo`).
+  Keep existing area labels.
+- **`build:` block:** `verify_main` (the test command that must stay green on `main`), `try_it`
+  (the exact commands to run the app and where to look, quoted in YAML) and `required_checks`
+  (the names of the CI jobs; read them from `.github/workflows`; the loop refuses to start
+  with none).
+- If pushes to `main` deploy without `/ship`, say so in the gate.
 
 ```bash
 cd ~/repos/<repo> && python3 ~/repos/ship-kit/sync.py . && python3 scripts/sync_labels.py
-git switch -c chore/build-ready && git add -A && git commit -m "[chore] prepare for the autonomous build (ship-kit $(cat ~/repos/ship-kit/VERSION))"
+git switch -c chore/build-ready
+```
+
+Then, in a separate Bash call:
+
+```bash
+cd ~/repos/<repo> && git add -A && git commit -m "[chore] prepare for the build (ship-kit $(cat ~/repos/ship-kit/VERSION))"
 git push -u origin chore/build-ready
 gh pr create --fill --label chore,no-changelog,no-issue
 ```
 
-Run `verify_main` once on `main` now. If it is red before any change, that is the first
-thing the build has to fix: say so in the gate and make it the first issue.
+Run `verify_main` once on `main`. If it is red before any change, that is the first issue:
+say so in the gate. The preparation PR is merged at the gate together with the PRD; name it there.
 
-The preparation PR is merged at the gate together with the PRD (`go` covers both); name it
-there.
+### Run /build
 
-## Build events reach the phone through the monitor chat
-
-Parks, pauses and finished milestones reach the owner through the standing build monitor chat
-(`/sekond-code:build-monitor`), which pushes critical alerts through the Claude app. Set up no
-push app, topic or URL: ship-kit has no other channel (1.54.0). In the gate, say that the
-monitor chat shows this build.
-
-## 2. Map the code the request touches
-
-Before any question to the owner, an `Explore` agent maps, read-only: the modules, routes,
-templates, tables and tests the request touches; how the feature works today; which tests
-cover it. Ask for file paths and a few lines per finding, not file dumps. Keep the map: the
-PRD's **Current behaviour** and the issues' `Files:` lines come from it.
-
-## 3. Run the repo's /build
-
-The orchestrator skill is in the repository, not loaded in this session. Load it as text and
-follow it to the letter, with the repository as working directory:
+Load the repo's skill as text and follow it to the letter, with the repo as working directory:
 
 ```bash
 cat ~/repos/<repo>/.claude/skills/build/SKILL.md
 ```
 
-Its step ½ sizes the request (small, feature or big) — you have the code map already. Grill
-only what the code cannot answer (`/grill-me` for anything the owner must decide). Then PRD,
-milestones, issues, the council at the gate when it applies, and the gate itself, exactly as
-that skill says, plus one line for the preparation PR if step 1 made one. Wait for `go`.
+Grill only what the code cannot answer (`/grill-me` for what the owner must decide). Then PRD,
+milestone, issues and the gate, exactly as that skill says, plus one line for the preparation
+PR if there is one. Wait for the owner's `go`. Nothing else starts the build.
 
-On `go`: merge the preparation PR first (if any), then the PRD PR, then
-`cd ~/repos/<repo> && python3 scripts/build.py start '<m1>' …`. If a build is already running
-in that repository, `start` queues the new milestones after it; say so.
+## 3. Report
 
-## 4. Report
-
-Three lines: what was planned (size and milestones), the milestones page
-`https://github.com/sekond/<repo>/milestones`, and how to follow it
-(`cd ~/repos/<repo> && python3 scripts/build.py watch`, or `/sekond-code:build-monitor status`). Then stop;
-the dispatcher owns the rest.
+Small: the PR. Big: the plan (milestone, number of issues), the milestones page
+`https://github.com/sekond/<repo>/milestones`, and how to follow the run (`/sekond-code:build-status <repo>`).
+The `/build` session reports the end of the run itself. Then stop.

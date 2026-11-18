@@ -160,3 +160,19 @@ def test_plugin_manifest_matches_marketplace():
         manifest = json.loads((src / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
         assert manifest["name"] == entry["name"], root
         assert re.fullmatch(r"\d+\.\d+\.\d+", manifest["version"]), manifest["version"]
+
+
+def test_no_old_build_process_in_skills():
+    root = Path(__file__).resolve().parents[1] / "plugins" / "sekond-code" / "skills"
+    banned = ("claude-build-setup", "autostart", "ntfy", "build.py", "monitor chat")
+    for f in root.glob("*/SKILL.md"):
+        if f.parent.name == "build-monitor":
+            continue
+        text = f.read_text(encoding="utf-8")
+        for word in banned:
+            assert word not in text, f"{f.parent.name} mentions {word}"
+
+
+def test_build_monitor_carries_the_removal_notice():
+    f = Path(__file__).resolve().parents[1] / "plugins/sekond-code/skills/build-monitor/SKILL.md"
+    assert "old dispatcher and is about to be removed" in f.read_text(encoding="utf-8")

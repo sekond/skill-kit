@@ -2,7 +2,8 @@
 """The build monitor's eyes: follow the builds' journal lines and print the ship-kit monitor
 lines a chat should hear, one line per event. Two users write them: the build user of the old
 dispatcher (its timer's `status` lines, health alerts) and the owner, whose `claude-build-serial@`
-units run the serial loop (its block and run-end alerts, sekond/ship-kit#256).
+units run the serial loop (its block and run-end alerts, sekond/ship-kit#256): a system unit with
+User=<owner> since sekond/ship-kit#243, a user unit before.
 
     watch.py            follow; print every `ship-kit-monitor` line except `status`, plus a
                         synthetic `quiet` line when no `status` line came for QUIET_MIN minutes
@@ -13,8 +14,9 @@ units run the serial loop (its block and run-end alerts, sekond/ship-kit#256).
 time. They are stored per repository for `--summary`. The journal is read every 5 seconds from a
 saved cursor, so a watch that is re-armed resumes where the last one stopped and loses nothing.
 
-Only lines written by a build's own `python3` processes in `claude-build*` systemd user units
-count, so another process of either user cannot pose as the build. Lines older than
+Only lines written by a build's own `python3` processes in `claude-build*` systemd units count (user
+units, or the system unit that runs the serial loop), so another process of either user cannot pose
+as the build. Lines older than
 STALE_MIN minutes (a backlog after a long outage) are stored but not relayed as news.
 
 Reads the journal only (the owner's account is in the `adm` group, and reads its own user journal).
@@ -110,7 +112,12 @@ def read_new(uids: list[int], cursor: str | None) -> tuple[list[dict], str | Non
 
 
 def from_the_build(entry: dict) -> bool:
-    return entry.get("_COMM") == COMM and str(entry.get("_SYSTEMD_USER_UNIT") or "").startswith(UNIT_PREFIX)
+    """A build's own python3 in a claude-build* unit: a user unit, or the system unit that runs the serial
+    loop as the owner (claude-config's claude-build-serial@, sekond/ship-kit#243; only root creates those).
+    A user unit's process carries its manager, user@<uid>.service, in _SYSTEMD_UNIT, so that field
+    counts only when there is no user unit."""
+    unit = entry.get("_SYSTEMD_USER_UNIT") or entry.get("_SYSTEMD_UNIT") or ""
+    return entry.get("_COMM") == COMM and str(unit).startswith(UNIT_PREFIX)
 
 
 def follow(poll: float = 5) -> int:

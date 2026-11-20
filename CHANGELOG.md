@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.1 — 2026-11-20
+
+- `build-monitor`: `watch.py` also follows the owner's own journal, where the serial loop's
+  `claude-build-serial@<repo>` units write their block and run-end alerts (sekond/ship-kit#256,
+  #257). Both users' lines come through one `journalctl` query and one cursor. Without a
+  `claude-build` user it follows the owner alone and raises no `quiet` alert, since only that
+  user's timer writes `status` lines.
+
 ## 0.9.0 — 2026-11-18
 
 The new build process (owner's decision of 2026-11-18, sekond/skill-kit#19): builds are for new

@@ -6,7 +6,7 @@
   sekond/ship-kit#243 (#260, sekond/claude-config `build-unit-system`) `claude-build-serial@<repo>` is a
   system unit with `User=<owner>`, whose lines carry `_SYSTEMD_UNIT`, not `_SYSTEMD_USER_UNIT`. That
   field counts only when an entry has no user unit, because a user unit's process carries its manager
-  `user@<uid>.service` there.
+  `user@<uid>.service` there, and only for `claude-build-serial@` units.
 - `build-status`: reads the installed system unit `claude-build-serial@<repo>` and the `systemd-run`
   fallback `claude-build-serial-<repo>`. Until now it read only the fallback.
 

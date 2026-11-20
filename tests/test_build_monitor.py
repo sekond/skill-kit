@@ -188,4 +188,6 @@ def test_relays_the_serial_loop_s_system_unit_and_rejects_a_forged_user_unit(tmp
           unit="other.service", system_unit=f"user@{os.getuid()}.service", uid=os.getuid())
     j.add({"repo": "sekond/x", "kind": "alert", "severity": "critical", "text": "forged too"},
           unit="", system_unit="sshd.service", uid=os.getuid())
+    j.add({"repo": "sekond/x", "kind": "alert", "severity": "critical", "text": "not the build's system unit"},
+          unit="", system_unit="claude-build-other.service", uid=os.getuid())
     assert [l["text"] for l in j.watch(2)] == ["#4 blocked: x"]

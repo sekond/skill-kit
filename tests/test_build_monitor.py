@@ -22,6 +22,8 @@ if after is not None:
     entries = entries[known.index(after) + 1:]
 elif "-n" in sys.argv:
     entries = entries[-int(sys.argv[sys.argv.index("-n") + 1]):]
+uids = [a.split("=", 1)[1] for a in sys.argv if a.startswith("_UID=")]
+entries = [e for e in entries if "_UID" not in e or str(e["_UID"]) in uids]   # several matches: ORed
 for e in entries:
     print(json.dumps(e))
 '''
@@ -40,12 +42,13 @@ class Journal:
                     "BUILD_MONITOR_STATE": str(tmp / "state"), "BUILD_MONITOR_USER": os.environ.get("USER") or "root",
                     "PYTHONDONTWRITEBYTECODE": "1"}
 
-    def add(self, rec: dict | str, comm: str = "python3", unit: str = "claude-build-autostart.service") -> None:
+    def add(self, rec: dict | str, comm: str = "python3", unit: str = "claude-build-autostart.service",
+            uid: int | None = None) -> None:
         self.n += 1
         msg = rec if isinstance(rec, str) else "ship-kit-monitor " + json.dumps({"t": time.time(), **rec})
+        entry = {"__CURSOR": f"c{self.n}", "MESSAGE": msg, "_COMM": comm, "_SYSTEMD_USER_UNIT": unit}
         with open(self.path, "a") as fh:
-            fh.write(json.dumps({"__CURSOR": f"c{self.n}", "MESSAGE": msg, "_COMM": comm,
-                                 "_SYSTEMD_USER_UNIT": unit}) + "\n")
+            fh.write(json.dumps({**entry, **({"_UID": uid} if uid is not None else {})}) + "\n")
 
     def watch(self, seconds: float, **env: str) -> list[dict]:
         try:
@@ -141,3 +144,31 @@ exec {tmp_path}/bin/journalctl "$@"
     j.add({"repo": "sekond/x", "kind": "merged", "severity": "routine", "text": "written meanwhile"})
     lines = j.watch(8, PATH=f"{flaky}:{os.environ['PATH']}")
     assert [l["text"] for l in lines] == ["written meanwhile"], "a passing failure neither skips a line nor says so"
+
+
+def test_relays_the_owner_s_serial_loop_lines_beside_the_build_user_s(tmp_path: Path) -> None:
+    # The serial loop runs as the owner (claude-build-serial@<repo>), the old dispatcher as the build user.
+    import pwd
+    j = Journal(tmp_path)
+    build = pwd.getpwnam("nobody").pw_uid
+    j.add("start", uid=os.getuid())
+    assert j.watch(2, BUILD_MONITOR_USER="nobody") == []
+    j.add({"repo": "sekond/x", "kind": "alert", "severity": "critical", "waits_owner": True, "text": "#4 blocked: x"},
+          unit="claude-build-serial@x.service", uid=os.getuid())
+    j.add({"repo": "sekond/y", "kind": "merged", "severity": "routine", "text": "#2 merged (PR #5)"}, uid=build)
+    j.add({"repo": "sekond/z", "kind": "merged", "severity": "routine", "text": "someone else"}, uid=build + 7)
+    j.add({"repo": "sekond/x", "kind": "alert", "severity": "critical", "text": "forged"},
+          unit="other.service", uid=os.getuid())
+    assert [l["text"] for l in j.watch(2, BUILD_MONITOR_USER="nobody")] == ["#4 blocked: x", "#2 merged (PR #5)"]
+
+
+def test_without_the_build_user_the_owner_s_lines_still_arrive_and_no_quiet_alert(tmp_path: Path) -> None:
+    j = Journal(tmp_path)
+    j.add("start", uid=os.getuid())
+    env = {"BUILD_MONITOR_USER": "no-such-user-here", "BUILD_MONITOR_QUIET_MIN": "0"}
+    assert j.watch(2, **env) == []
+    j.add({"repo": "sekond/x", "kind": "alert", "severity": "critical", "waits_owner": True,
+           "text": "`m1` run ended: 3 merged, 0 blocked, 0 waiting."}, unit="claude-build-serial@x.service",
+          uid=os.getuid())
+    lines = j.watch(3, **env)
+    assert [l["text"] for l in lines] == ["`m1` run ended: 3 merged, 0 blocked, 0 waiting."], "no quiet alert"

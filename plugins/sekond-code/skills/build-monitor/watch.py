@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""The build monitor's eyes: follow the build user's journal and print the ship-kit monitor
-lines a chat should hear, one line per event.
+"""The build monitor's eyes: follow the builds' journal lines and print the ship-kit monitor
+lines a chat should hear, one line per event. Two users write them: the build user of the old
+dispatcher (its timer's `status` lines, health alerts) and the owner, whose `claude-build-serial@`
+units run the serial loop (its block and run-end alerts, sekond/ship-kit#256).
 
     watch.py            follow; print every `ship-kit-monitor` line except `status`, plus a
                         synthetic `quiet` line when no `status` line came for QUIET_MIN minutes
@@ -11,11 +13,12 @@ lines a chat should hear, one line per event.
 time. They are stored per repository for `--summary`. The journal is read every 5 seconds from a
 saved cursor, so a watch that is re-armed resumes where the last one stopped and loses nothing.
 
-Only lines written by the build's own `python3` processes in its `claude-build*` systemd units
-count, so another process of the build user cannot pose as the build. Lines older than
+Only lines written by a build's own `python3` processes in `claude-build*` systemd user units
+count, so another process of either user cannot pose as the build. Lines older than
 STALE_MIN minutes (a backlog after a long outage) are stored but not relayed as news.
 
-Reads the journal only (the owner's account is in the `adm` group). Never the build user's home.
+Reads the journal only (the owner's account is in the `adm` group, and reads its own user journal).
+Never the build user's home.
 """
 from __future__ import annotations
 
@@ -74,11 +77,22 @@ def summary() -> int:
     return 0
 
 
-def read_new(uid: int, cursor: str | None) -> tuple[list[dict], str | None, str]:
+def watched_uids() -> tuple[int | None, list[int]]:
+    """(the build user's uid, or None when there is no such user; every uid to follow): the build
+    user's and the owner's own, the user this watch runs as."""
+    try:
+        build = pwd.getpwnam(BUILD_USER).pw_uid
+    except KeyError:
+        build = None
+    return build, sorted({os.getuid()} | ({build} if build is not None else set()))
+
+
+def read_new(uids: list[int], cursor: str | None) -> tuple[list[dict], str | None, str]:
     """(entries after `cursor`, the new cursor, why journalctl failed or ""). Without a cursor,
     nothing is replayed: it only fixes where to start. journalctl runs to completion each time:
-    following it through a pipe buffers its output, and lines arrive late."""
-    args = ["journalctl", "-o", "json", "--no-pager", f"_UID={uid}"]
+    following it through a pipe buffers its output, and lines arrive late. Several _UID matches
+    are ORed, and one cursor covers them all."""
+    args = ["journalctl", "-o", "json", "--no-pager", *[f"_UID={u}" for u in uids]]
     args += [f"--after-cursor={cursor}"] if cursor else ["-n", "1"]
     proc = subprocess.run(args, capture_output=True, text=True, timeout=300)
     if proc.returncode != 0:
@@ -100,7 +114,7 @@ def from_the_build(entry: dict) -> bool:
 
 
 def follow(poll: float = 5) -> int:
-    uid = pwd.getpwnam(BUILD_USER).pw_uid
+    build_uid, uids = watched_uids()
     cursor = load("cursor.json", {}).get("cursor")
     statuses = load("status.json", {})
     flags = load("alerts.json", {})
@@ -111,7 +125,7 @@ def follow(poll: float = 5) -> int:
     failures, failure_told = 0, False
     while True:
         try:
-            entries, new, error = read_new(uid, cursor)
+            entries, new, error = read_new(uids, cursor)
         except (OSError, subprocess.TimeoutExpired) as e:
             entries, new, error = [], cursor, str(e)[:300]
         if error:
@@ -123,8 +137,8 @@ def follow(poll: float = 5) -> int:
             elif failures == 2 and not failure_told:
                 failure_told = True
                 emit({"kind": "alert", "key": "watch", "severity": "critical", "waits_owner": True,
-                      "text": f"the watch cannot read the build user's journal: {error}",
-                      "command": f"journalctl _UID={uid} -n 5"})
+                      "text": f"the watch cannot read the builds' journal: {error}",
+                      "command": "journalctl " + " ".join(f"_UID={u}" for u in uids) + " -n 5"})
         else:
             if failure_told:
                 emit({"kind": "cleared", "key": "watch", "severity": "critical", "text": "the watch reads the journal again"})
@@ -163,14 +177,15 @@ def follow(poll: float = 5) -> int:
                 emit(rec)
         if cursor:
             save("cursor.json", {"cursor": cursor})
-        if not quiet_told and time.time() - last_status > QUIET_MIN * 60:
+        # Only the build user's timer writes status lines: without that user nothing is expected.
+        if build_uid is not None and not quiet_told and time.time() - last_status > QUIET_MIN * 60:
             quiet_told = True
             save("quiet.json", {"told": True})
             emit({"kind": "alert", "key": "quiet", "severity": "critical", "waits_owner": True,
                   "text": f"no status line from the build user's timer for {int(QUIET_MIN)} min: "
                           "the timer, its user manager or the homeserver may be down",
                   # Readable from the owner's account (adm group); `systemctl --machine` is not.
-                  "command": f"journalctl _UID={uid} _SYSTEMD_USER_UNIT=claude-build-autostart.service -n 20 --no-pager"})
+                  "command": f"journalctl _UID={build_uid} _SYSTEMD_USER_UNIT=claude-build-autostart.service -n 20 --no-pager"})
         time.sleep(poll)
 
 

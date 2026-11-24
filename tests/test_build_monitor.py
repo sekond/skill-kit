@@ -43,10 +43,12 @@ class Journal:
                     "PYTHONDONTWRITEBYTECODE": "1"}
 
     def add(self, rec: dict | str, comm: str = "python3", unit: str = "claude-build-autostart.service",
-            uid: int | None = None) -> None:
+            uid: int | None = None, system_unit: str | None = None) -> None:
         self.n += 1
         msg = rec if isinstance(rec, str) else "ship-kit-monitor " + json.dumps({"t": time.time(), **rec})
-        entry = {"__CURSOR": f"c{self.n}", "MESSAGE": msg, "_COMM": comm, "_SYSTEMD_USER_UNIT": unit}
+        entry = {"__CURSOR": f"c{self.n}", "MESSAGE": msg, "_COMM": comm}
+        entry.update({"_SYSTEMD_UNIT": system_unit} if system_unit else {})
+        entry.update({"_SYSTEMD_USER_UNIT": unit} if unit else {})
         with open(self.path, "a") as fh:
             fh.write(json.dumps({**entry, **({"_UID": uid} if uid is not None else {})}) + "\n")
 
@@ -172,3 +174,20 @@ def test_without_the_build_user_the_owner_s_lines_still_arrive_and_no_quiet_aler
           uid=os.getuid())
     lines = j.watch(3, **env)
     assert [l["text"] for l in lines] == ["`m1` run ended: 3 merged, 0 blocked, 0 waiting."], "no quiet alert"
+
+
+def test_relays_the_serial_loop_s_system_unit_and_rejects_a_forged_user_unit(tmp_path: Path) -> None:
+    # sekond/ship-kit#243: the serial loop runs in a system unit with User=<owner>. Its lines carry
+    # _SYSTEMD_UNIT; a user unit's carry user@<uid>.service there, which must not count.
+    j = Journal(tmp_path)
+    j.add("start", uid=os.getuid())
+    assert j.watch(2) == []
+    j.add({"repo": "sekond/x", "kind": "alert", "severity": "critical", "waits_owner": True, "text": "#4 blocked: x"},
+          unit="", system_unit="claude-build-serial@x.service", uid=os.getuid())
+    j.add({"repo": "sekond/x", "kind": "alert", "severity": "critical", "text": "forged"},
+          unit="other.service", system_unit=f"user@{os.getuid()}.service", uid=os.getuid())
+    j.add({"repo": "sekond/x", "kind": "alert", "severity": "critical", "text": "forged too"},
+          unit="", system_unit="sshd.service", uid=os.getuid())
+    j.add({"repo": "sekond/x", "kind": "alert", "severity": "critical", "text": "not the build's system unit"},
+          unit="", system_unit="claude-build-other.service", uid=os.getuid())
+    assert [l["text"] for l in j.watch(2)] == ["#4 blocked: x"]

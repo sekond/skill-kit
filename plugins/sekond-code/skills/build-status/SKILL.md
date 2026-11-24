@@ -15,16 +15,16 @@ Read-only. Report, do not fix, do not restart anything.
 If `$ARGUMENTS` is empty, list the running builds and stop:
 
 ```bash
-systemctl --user list-units 'claude-build-serial-*' --no-legend
+systemctl list-units 'claude-build-serial@*' --no-legend          # the installed system unit (sekond/ship-kit#243)
+systemctl --user list-units 'claude-build-serial-*' --no-legend   # the systemd-run fallback
 ```
 
 Otherwise:
 
 ```bash
 R=$(ls ~/repos | grep -ix -- "$ARGUMENTS" | head -1)   # the folder's real case: Wattlas for "wattlas"
-U=claude-build-serial-$R
-systemctl --user is-active $U
-journalctl --user -u $U -n 15 --no-pager
+systemctl is-active claude-build-serial@$R; systemctl --user is-active claude-build-serial-$R
+journalctl -u claude-build-serial@$R -n 15 --no-pager; journalctl --user -u claude-build-serial-$R -n 15 --no-pager
 ls -t ~/repos/$R/.build/logs | head -5
 gh issue list -R sekond/$R --search 'in:title "Build:"' --state all --limit 3 --json number,title,state
 gh issue list -R sekond/$R --label blocked --state open --json number,title
@@ -34,7 +34,8 @@ Then read the tracking issue "Build: <milestone>" of the milestone you are asked
 (`gh issue view <n> -R sekond/$R --comments`); its last comment is the run's summary, written
 once at the end.
 
-Report in five lines at most: running or not (`active` / `inactive`), what the last log lines say
+Report in five lines at most: running or not (`active` / `inactive`; the first line is the installed
+system unit, the second the `systemd-run` fallback, which hides nothing), what the last log lines say
 (only when they say something: an error, a usage-limit sleep, a stop), the newest file in
 `.build/logs` when a session seems stuck, the summary comment if the run has ended, and the
 blocked issues with their reason. A blocked issue is the one thing the owner may have to act on:

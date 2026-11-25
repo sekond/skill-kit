@@ -43,6 +43,29 @@ cd ~/repos/<repo> && git status --short && git switch main && git pull --rebase
 Uncommitted changes or another branch checked out: stop and say what is there. Never stash
 or discard someone's work.
 
+Then the kits, both read-only (sekond/ship-kit#283):
+
+```bash
+~/repos/ship-kit/bin/kit-status ~/repos/<repo>; echo "ship-kit exit $?"
+python3 ~/repos/skill-kit/kit.py status; echo "skill-kit exit $?"
+```
+
+- No `.ship-kit.yml` in the repository: kit-status says so (exit 2); that is not a reason to stop, step 2b
+  prepares the repository, after checking the kit checkout itself.
+- No `bin/kit-status` (an older ship-kit checkout): say "ship-kit not checked" and go on; such a checkout
+  is behind its origin, so a repository that needs preparation stops at step 2b's check.
+- ship-kit exit 0: go on. A `next:` line that starts with the kit-update command itself
+  (``next: `…/bin/kit-update <repo>` (pulls the kit, syncs, commits and pushes)``): run exactly that,
+  once, and run kit-status again; exit 0 then: go on. Anything else (a `next:` that starts with other
+  words, such as "release the kit first" or "the kit checkout is on …", exit 2, a failed kit-update):
+  show its lines and ask the owner whether to go on with the kit the repository has. No: stop here.
+- skill-kit: show any line that is not current, with its `fix:`, and go on; nothing there blocks. A
+  missing build skill means `/build` writes the PRD by hand or the reviewer writes `not checked`. When the
+  `sekond-code` plugin is behind, say that this `/dev` may itself be the older one.
+- Name both outcomes in the report and, for a build, on its gate (`Kits` line). The repository's `/build`
+  runs kit-status again in its step 1: take the answer from here (the owner's choice, or kit-update
+  already run once) instead of asking or updating a second time.
+
 ## 1. Size gate
 
 A build costs a milestone's worth of sessions. Decide before anything else:
@@ -68,8 +91,8 @@ cat ~/repos/<repo>/.claude/skills/issue/SKILL.md
 
 Its plan gate and merge rules apply. Report the PR and stop.
 
-If the repo has no `.claude/skills/issue/SKILL.md`, it has not adopted ship-kit: say so and
-offer `python3 ~/repos/ship-kit/sync.py .` (see step 1), then continue.
+If the repo has no `.claude/skills/issue/SKILL.md`, it has not adopted ship-kit: say so and offer to
+prepare it as step 2b does (its kit check first), then continue.
 
 ## 2b. Big: the repo's /build
 
@@ -80,12 +103,27 @@ cd ~/repos/<repo>
 test -f .ship-kit.yml && echo kit
 python3 -c "import yaml; c=yaml.safe_load(open('.ship-kit.yml')); b=c.get('build') or {}; print('areas', len(c.get('area_labels') or []), 'verify', bool(b.get('verify_main')), 'try_it', bool(b.get('try_it')), 'required_checks', b.get('required_checks'))"
 test -f scripts/build_serial.py && echo serial-loop
-python3 ~/repos/ship-kit/sync.py --check . ; echo "sync exit $?"
 ```
 
 Ready means: `.ship-kit.yml` with three to five `area_labels`, a `build:` block with
 `verify_main`, `try_it` and `required_checks` (the CI job names that must pass), `scripts/build_serial.py`
-present, and no drift. If anything is missing, prepare the repository first (once per repository):
+present, and the kit settled in step 0 (kit-status at exit 0, or the owner chose to go on with the kit the
+repository has). If anything is missing, prepare the repository first (once per repository); the
+preparation settles the kit too.
+
+The preparation renders the kit (`sync.py`): the loop's configuration and the `/build` skill's values
+take effect only through a render. So it needs a clean kit checkout first, checked here:
+
+```bash
+git -C ~/repos/ship-kit fetch -q origin main && git -C ~/repos/ship-kit status --porcelain -b
+ls ~/repos/ship-kit/changes | grep -vx README.md
+```
+
+The status must print exactly one line, `## main...origin/main` (on main, nothing behind or ahead, no
+uncommitted or untracked file), and the second command must print nothing (no unreleased changes).
+Otherwise, or when the owner chose in step 0 to keep the repository's kit, do not prepare: say what is
+missing and stop. A repository that already has ship-kit can still take `/issue` sessions; one without
+`.ship-kit.yml` gets nothing until the kit is settled.
 
 - **No `.ship-kit.yml` at all:** read the code for the stack, how it installs, runs and is
   tested, and whether pushes to `main` deploy. Write `.ship-kit.yml` as the `new-app` skill

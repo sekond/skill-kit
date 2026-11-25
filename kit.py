@@ -11,13 +11,18 @@ Usage:
     python3 kit.py package              write dist/<name>.zip for each universal skill
     python3 kit.py check [--synced DIR] diff universal/ against ~/.claude/skills/synced/
     python3 kit.py catalog [--check]    regenerate catalog.md (or exit 1 if it is stale)
+    python3 kit.py status [--no-fetch]  is this machine on the current skill-kit? changes nothing
 
 Requires PyYAML.
 """
 from __future__ import annotations
 
 import argparse
+import contextlib
 import filecmp
+import io
+import json
+import subprocess
 import re
 import sys
 import zipfile
@@ -320,6 +325,125 @@ def cmd_catalog(check: bool) -> int:
     return 0
 
 
+# --------------------------------------------------------------------------- status
+
+PLUGIN_ID = "sekond-code@sekond-skills"
+PLUGINS_DEFAULT = Path.home() / ".claude" / "plugins"
+SKILLS_DEFAULT = Path.home() / ".claude" / "skills"
+# Skills from outside this kit that a ship-kit /build or its reviewer uses, and how to tell they are here
+# (grill-me is one of this kit's own universal skills: the account-skills line covers it).
+BUILD_SKILLS = {"to-spec": "plugin mattpocock-skills, used while /build plans",
+                "impeccable": "skill or plugin impeccable, used by the reviewer",
+                "humanizer": "claude.ai account plugin humanizer, used by workers and the reviewer"}
+
+
+def git_out(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", *args], cwd=KIT, capture_output=True, text=True)
+
+
+def installed_plugins(plugins: Path) -> dict[str, str]:
+    """Installed plugin id -> version, from Claude Code's own record: the user-scope install, which every
+    session loads; a project-scope one only when there is no user-scope install. Malformed entries are skipped."""
+    try:
+        data = json.loads((plugins / "installed_plugins.json").read_text())
+    except (OSError, ValueError):
+        return {}
+    out, record = {}, data.get("plugins") if isinstance(data, dict) else None
+    for key, entries in (record.items() if isinstance(record, dict) else []):
+        entries = [e for e in entries if isinstance(e, dict)] if isinstance(entries, list) else []
+        chosen = next((e for e in entries if e.get("scope") == "user"), entries[0] if entries else None)
+        if chosen is not None:
+            out[key] = str(chosen.get("version") or "?")
+    return out
+
+
+def account_plugins(plugins: Path) -> set[str]:
+    """Names of the claude.ai account's plugins, which Claude Code downloads to plugins/synced/<account>/<id>/."""
+    names = set()
+    for manifest in plugins.glob("synced/*/*/.claude-plugin/plugin.json"):
+        try:
+            names.add(json.loads(manifest.read_text()).get("name") or "")
+        except (OSError, ValueError):
+            pass
+    return names - {""}
+
+
+def status_lines(fetch: bool, plugins: Path, skills: Path, synced: Path) -> tuple[list[str], int]:
+    """The machine's skill-kit state, one line each, and the exit code: 0 current, 1 something to do, 2 cannot
+    tell. Nothing here blocks a build; /dev shows the lines (sekond/ship-kit#283)."""
+    lines, code = [], 0
+    branch = git_out("rev-parse", "--abbrev-ref", "HEAD").stdout.strip() or "?"
+    version = (KIT / "VERSION").read_text().strip()
+    where, ref = f"skill-kit {version} at {KIT} (branch {branch})", "HEAD"
+    if not fetch:
+        lines.append(f"{where}: not compared with origin (--no-fetch)")
+    elif (f := git_out("fetch", "-q", "origin", "main")).returncode:
+        lines.append(f"{where}: fetching origin failed: {(f.stderr or f.stdout).strip()[-200:]}")
+        code = 2
+    else:
+        count = lambda rng: int(git_out("rev-list", "--count", rng).stdout.strip() or 0)
+        behind, ahead = count("HEAD..origin/main"), count("origin/main..HEAD")
+        ref = "origin/main"
+        if behind or ahead or branch != "main":
+            lines.append(f"{where}: {behind} behind and {ahead} ahead of origin/main"
+                         f"{'' if branch == 'main' else ', not on main'}; fix: git -C {KIT} switch main && git -C {KIT} pull --ff-only")
+            code = max(code, 1)
+        else:
+            lines.append(f"{where}: current with origin/main")
+    shown = git_out("show", f"{ref}:plugins/sekond-code/.claude-plugin/plugin.json")
+    try:
+        latest = json.loads(shown.stdout).get("version") if not shown.returncode else None
+    except ValueError:
+        latest = None
+    have = installed_plugins(plugins)
+    if PLUGIN_ID not in have:
+        lines.append(f"plugin sekond-code: not installed; fix: claude plugin install {PLUGIN_ID}")
+        code = max(code, 1)
+    elif latest and have[PLUGIN_ID] != latest:
+        lines.append(f"plugin sekond-code: {have[PLUGIN_ID]} installed, {latest} published; fix: claude plugin "
+                     f"marketplace update sekond-skills && claude plugin update {PLUGIN_ID}")
+        code = max(code, 1)
+    elif not latest:
+        lines.append(f"plugin sekond-code: {have[PLUGIN_ID]} installed, the published version could not be read")
+        code = max(code, 2)
+    else:
+        lines.append(f"plugin sekond-code: {have[PLUGIN_ID]} installed")
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        rc = cmd_check(synced)
+    rows = out.getvalue().splitlines()
+    bad = [r.split()[1].rstrip(":") for r in rows if r.startswith(("MISSING", "DRIFT"))]
+    if rc == 2:
+        lines.append(f"account skills: not checked ({rows[0] if rows else 'no synced folder'})")
+        code = max(code, 2)
+    elif bad:
+        lines.append(f"account skills: {len(bad)} differ from universal/ ({', '.join(bad)}); fix: python3 {KIT}/kit.py "
+                     f"package"
+                     " and upload the zip on claude.ai (Settings, Skills)")
+        code = max(code, 1)
+    else:
+        lines.append(f"account skills: {sum(r.startswith('ok') for r in rows)} match universal/")
+    present = {
+        "to-spec": any(k.startswith("mattpocock-skills@") for k in have),
+        "impeccable": (skills / "impeccable" / "SKILL.md").is_file() or any(k.startswith("impeccable@") for k in have),
+        "humanizer": "humanizer" in account_plugins(plugins) or any(k.startswith("humanizer@") for k in have),
+    }
+    missing = [f"{n} ({BUILD_SKILLS[n]})" for n, ok in present.items() if not ok]
+    if missing:
+        lines.append(f"build skills: missing {'; '.join(missing)}. A build goes on without them: /build writes the "
+                     "PRD by hand, the reviewer writes `design: not checked` or `copy: not checked`")
+        code = max(code, 1)
+    else:
+        lines.append(f"build skills: {', '.join(present)} present")
+    return lines, code
+
+
+def cmd_status(fetch: bool, plugins: Path, skills: Path, synced: Path) -> int:
+    lines, code = status_lines(fetch, plugins, skills, synced)
+    print("\n".join(lines))
+    return code
+
+
 # ----------------------------------------------------------------------------- main
 
 def main(argv: list[str] | None = None) -> int:
@@ -329,6 +453,10 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("package")
     p = sub.add_parser("check"); p.add_argument("--synced", type=Path, default=SYNCED_DEFAULT)
     p = sub.add_parser("catalog"); p.add_argument("--check", action="store_true")
+    p = sub.add_parser("status"); p.add_argument("--no-fetch", action="store_true")
+    p.add_argument("--plugins", type=Path, default=PLUGINS_DEFAULT)
+    p.add_argument("--skills", type=Path, default=SKILLS_DEFAULT)
+    p.add_argument("--synced", type=Path, default=SYNCED_DEFAULT)
     a = ap.parse_args(argv)
     if a.cmd == "lint":
         return cmd_lint(a.strict)
@@ -338,6 +466,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_check(a.synced)
     if a.cmd == "catalog":
         return cmd_catalog(a.check)
+    if a.cmd == "status":
+        return cmd_status(not a.no_fetch, a.plugins, a.skills, a.synced)
     return 2
 
 

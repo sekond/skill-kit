@@ -40,6 +40,7 @@ python3 kit.py lint                 # frontmatter, size, description quality; ex
 python3 kit.py package              # dist/<name>.zip for each universal skill
 python3 kit.py check                # diff universal/ against ~/.claude/skills/synced/
 python3 kit.py catalog              # regenerate catalog.md from the tree + catalog.yml
+python3 kit.py status               # is this machine on the current skill-kit? changes nothing
 python3 -m pytest                   # tests
 ```
 

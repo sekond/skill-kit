@@ -34,16 +34,21 @@ Use the folder's real case from then on (`Wattlas`, not `wattlas`).
 - No first word that names a repo: `ls ~/repos` and pick the one the request is about; if
   two fit, ask which in one question.
 
-Then bring it up to date, without touching work in progress:
+Then bring it up to date, without touching work in progress. First look, changing nothing:
 
 ```bash
-cd ~/repos/<repo> && git status --short
-B=$(python3 -c "import yaml; print((yaml.safe_load(open('.ship-kit.yml')) or {}).get('integration_branch') or 'main')" 2>/dev/null || echo main)
-echo "integration branch: $B"; git switch "$B" && git pull --rebase
+cd ~/repos/<repo> && git status --short --branch
+test -f .ship-kit.yml && python3 -c "import yaml; print('integration branch:', (yaml.safe_load(open('.ship-kit.yml')) or {}).get('integration_branch') or 'main')" || echo "integration branch: main (no readable .ship-kit.yml)"
 ```
 
-Uncommitted changes or another branch checked out: stop and say what is there. Never stash
-or discard someone's work.
+Call the branch it names `B`, and use that name in every later command (a shell variable does not survive
+into the next call). Stop and say what is there when there are uncommitted changes, or when the checkout is
+on a branch other than `B` or `main` (someone's work in progress). A `.ship-kit.yml` that exists but cannot
+be read: ask the owner which branch to use. Never stash or discard someone's work. Otherwise, in a second call:
+
+```bash
+cd ~/repos/<repo> && git switch <B> && git pull --rebase
+```
 
 Then the kits, both read-only (sekond/ship-kit#283):
 
@@ -98,7 +103,7 @@ If the repo has no `.claude/skills/issue/SKILL.md`, it has not adopted ship-kit:
 prepare it as step 2b does (its kit check first). Its `chore/build-ready` PR must land before the issue,
 which branches from the integration branch: show it to the owner with the two notes 2b puts at its gate
 (`verify_main` red on the integration branch; pushes there deploy without `/ship`), and on their word and
-green checks merge it (`gh pr merge <n> --squash`), then `git switch "$B" && git pull --rebase` (step 0's `B`), `cat`
+green checks merge it (`gh pr merge <n> --squash`), then `git switch <B> && git pull --rebase` (step 0's branch), `cat`
 the now-present `.claude/skills/issue/SKILL.md` and continue with the issue. No check reports at all
 (`gh pr checks <n>` still says "no checks reported" five minutes after the PR opened: Actions disabled or
 refused): tell the owner and stop. The owner declines, the kit check stops it, or the

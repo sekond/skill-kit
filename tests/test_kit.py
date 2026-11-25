@@ -263,3 +263,6 @@ def test_installed_plugins_prefers_the_user_scope_and_skips_malformed_entries(tm
     got = kit.installed_plugins(pl)
     assert got[kit.PLUGIN_ID] == "0.7.6" and got["only-project@m"] == "1.0"
     assert "broken@m" not in got and "odd@m" not in got
+    for bad in ([1, 2], "x", None):
+        (pl / "installed_plugins.json").write_text(json.dumps({"plugins": bad}))
+        assert kit.installed_plugins(pl) == {}

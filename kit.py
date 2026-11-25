@@ -348,8 +348,8 @@ def installed_plugins(plugins: Path) -> dict[str, str]:
         data = json.loads((plugins / "installed_plugins.json").read_text())
     except (OSError, ValueError):
         return {}
-    out = {}
-    for key, entries in (data.get("plugins") or {}).items() if isinstance(data, dict) else []:
+    out, record = {}, data.get("plugins") if isinstance(data, dict) else None
+    for key, entries in (record.items() if isinstance(record, dict) else []):
         entries = [e for e in entries if isinstance(e, dict)] if isinstance(entries, list) else []
         chosen = next((e for e in entries if e.get("scope") == "user"), entries[0] if entries else None)
         if chosen is not None:

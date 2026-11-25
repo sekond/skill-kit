@@ -51,7 +51,7 @@ python3 ~/repos/skill-kit/kit.py status; echo "skill-kit exit $?"
 ```
 
 - No `.ship-kit.yml` in the repository: kit-status says so (exit 2); that is not a reason to stop, step 2b
-  prepares the repository with the current kit.
+  prepares the repository, after checking the kit checkout itself.
 - No `bin/kit-status` (an older ship-kit checkout): say "ship-kit not checked" and go on.
 - ship-kit exit 0: go on. Its `next:` names `bin/kit-update <repo>`: run exactly that, once, and run
   kit-status again; exit 0 then: go on. Anything else (another `next:`, exit 2, a failed kit-update):
@@ -59,7 +59,9 @@ python3 ~/repos/skill-kit/kit.py status; echo "skill-kit exit $?"
 - skill-kit: show any line that is not current, with its `fix:`, and go on; nothing there blocks. A
   missing build skill means `/build` writes the PRD by hand or the reviewer writes `not checked`. When the
   `sekond-code` plugin is behind, say that this `/dev` may itself be the older one.
-- Name both outcomes in the report and, for a build, on its gate (`Kits` line).
+- Name both outcomes in the report and, for a build, on its gate (`Kits` line). The repository's `/build`
+  runs kit-status again in its step 1: take the answer from here (the owner's choice, or kit-update
+  already run once) instead of asking or updating a second time.
 
 ## 1. Size gate
 
@@ -103,9 +105,21 @@ test -f scripts/build_serial.py && echo serial-loop
 Ready means: `.ship-kit.yml` with three to five `area_labels`, a `build:` block with
 `verify_main`, `try_it` and `required_checks` (the CI job names that must pass), `scripts/build_serial.py`
 present, and the kit settled in step 0 (kit-status at exit 0, or the owner chose to go on with the kit the
-repository has). If anything else is missing, prepare the repository first (once per repository). When the
-owner chose the repository's kit, prepare only the other items and never run `sync.py`: it would render
-the kit checkout as it is, unreleased changes included.
+repository has). If anything is missing, prepare the repository first (once per repository); the
+preparation settles the kit too.
+
+The preparation renders the kit (`sync.py`): the loop's configuration and the `/build` skill's values
+take effect only through a render. So it needs a clean kit checkout first, checked here:
+
+```bash
+git -C ~/repos/ship-kit fetch -q origin main && git -C ~/repos/ship-kit status -sb | head -1
+ls ~/repos/ship-kit/changes | grep -vx README.md
+```
+
+The first line must read `## main...origin/main` with nothing behind or ahead, and the second must print
+nothing (no unreleased changes). Otherwise, or when the owner chose in step 0 to keep the repository's
+kit, do not prepare: say what is missing and that this repository can take `/issue` sessions but not a
+build until the kit is settled, and stop.
 
 - **No `.ship-kit.yml` at all:** read the code for the stack, how it installs, runs and is
   tested, and whether pushes to `main` deploy. Write `.ship-kit.yml` as the `new-app` skill

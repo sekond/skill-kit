@@ -183,11 +183,18 @@ def test_build_monitor_carries_the_removal_notice():
 import json  # noqa: E402
 
 
-def machine(tmp_path: Path, plugins: dict, local: tuple = (), account: tuple = ()) -> tuple[Path, Path, Path]:
-    """A fake ~/.claude: installed plugins, local skills, and an account folder with the kit's universal skills."""
+def machine(tmp_path: Path, plugins: dict, local: tuple = (), account: tuple = (),
+            account_plugins: tuple = ("humanizer",)) -> tuple[Path, Path, Path]:
+    """A fake ~/.claude: installed plugins, the account's plugins, local skills, and an account folder with the
+    kit's universal skills."""
     pl, sk, sy = tmp_path / "plugins", tmp_path / "skills", tmp_path / "synced"
     pl.mkdir(parents=True)
-    (pl / "installed_plugins.json").write_text(json.dumps({"plugins": {k: [{"version": v}] for k, v in plugins.items()}}))
+    (pl / "installed_plugins.json").write_text(json.dumps(
+        {"plugins": {k: [{"scope": "user", "version": v}] for k, v in plugins.items()}}))
+    for i, name in enumerate(account_plugins):
+        m = pl / "synced" / "acct_org" / f"id{i}" / ".claude-plugin"
+        m.mkdir(parents=True)
+        (m / "plugin.json").write_text(json.dumps({"name": name, "version": "3.1.0"}))
     for name in local:
         (sk / name).mkdir(parents=True)
         (sk / name / "SKILL.md").write_text("x\n")
@@ -212,7 +219,7 @@ def test_status_all_present_reports_each_part(tmp_path):
     assert "not compared with origin (--no-fetch)" in text
     assert f"plugin sekond-code: {published()} installed" in text
     assert "account skills:" in text and "match universal/" in text
-    assert "build skills: to-spec, impeccable, grill-me present" in text
+    assert "build skills: to-spec, impeccable, humanizer present" in text
     assert code == 0
 
 
@@ -227,14 +234,15 @@ def test_status_names_an_old_or_missing_plugin_with_the_command(tmp_path):
 
 
 def test_status_names_missing_build_skills_and_account_drift(tmp_path):
-    pl, sk, sy = machine(tmp_path, {kit.PLUGIN_ID: published()})
+    pl, sk, sy = machine(tmp_path, {kit.PLUGIN_ID: published()}, account_plugins=())
     first = kit.load_skills(kit.UNIVERSAL, "universal")[0].name
     (sy / first / "SKILL.md").write_text("changed on the account\n")
     lines, code = kit.status_lines(False, pl, sk, sy)
     text = "\n".join(lines)
     assert code == 1
-    assert f"account skills: 1 differ from universal/ ({first})" in text
-    assert "missing to-spec (plugin mattpocock-skills), impeccable (skill or plugin impeccable)" in text
+    assert f"account skills: 1 differ from universal/ ({first})" in text and f"{kit.KIT}/kit.py package" in text
+    assert "missing to-spec (plugin mattpocock-skills" in text and "impeccable (skill or plugin" in text
+    assert "humanizer (claude.ai account plugin" in text
 
 
 def test_status_without_a_synced_folder_does_not_guess(tmp_path):
@@ -242,4 +250,16 @@ def test_status_without_a_synced_folder_does_not_guess(tmp_path):
     import shutil
     shutil.rmtree(sy)
     lines, code = kit.status_lines(False, pl, sk, sy)
-    assert any(l.startswith("account skills: not checked") for l in lines) and code == 0
+    assert any(l.startswith("account skills: not checked") for l in lines) and code == 2, "cannot tell"
+
+
+def test_installed_plugins_prefers_the_user_scope_and_skips_malformed_entries(tmp_path):
+    pl = tmp_path / "p"
+    pl.mkdir()
+    (pl / "installed_plugins.json").write_text(json.dumps({"plugins": {
+        kit.PLUGIN_ID: [{"scope": "project", "projectPath": "/x", "version": "0.7.1"}, {"scope": "user", "version": "0.7.6"}],
+        "only-project@m": [{"scope": "project", "version": "1.0"}],
+        "broken@m": ["not a dict", 5], "odd@m": "nope"}}))
+    got = kit.installed_plugins(pl)
+    assert got[kit.PLUGIN_ID] == "0.7.6" and got["only-project@m"] == "1.0"
+    assert "broken@m" not in got and "odd@m" not in got

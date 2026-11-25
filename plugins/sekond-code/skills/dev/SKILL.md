@@ -50,13 +50,15 @@ Then the kits, both read-only (sekond/ship-kit#283):
 python3 ~/repos/skill-kit/kit.py status; echo "skill-kit exit $?"
 ```
 
+- No `.ship-kit.yml` in the repository: kit-status says so (exit 2); that is not a reason to stop, step 2b
+  prepares the repository with the current kit.
+- No `bin/kit-status` (an older ship-kit checkout): say "ship-kit not checked" and go on.
 - ship-kit exit 0: go on. Its `next:` names `bin/kit-update <repo>`: run exactly that, once, and run
   kit-status again; exit 0 then: go on. Anything else (another `next:`, exit 2, a failed kit-update):
-  show its lines and ask the owner whether to go on with the kit the repository has. A repository
-  without `.ship-kit.yml` gets one in step 2b; kit-status says so, which is not a reason to stop.
-- skill-kit: show any line that is not current, with its `fix:`, and go on. Nothing there blocks:
-  a missing build skill means the reviewer writes `not checked`. When the `sekond-code` plugin is
-  behind, say that this `/dev` may itself be the older one.
+  show its lines and ask the owner whether to go on with the kit the repository has.
+- skill-kit: show any line that is not current, with its `fix:`, and go on; nothing there blocks. A
+  missing build skill means `/build` writes the PRD by hand or the reviewer writes `not checked`. When the
+  `sekond-code` plugin is behind, say that this `/dev` may itself be the older one.
 - Name both outcomes in the report and, for a build, on its gate (`Kits` line).
 
 ## 1. Size gate
@@ -100,7 +102,10 @@ test -f scripts/build_serial.py && echo serial-loop
 
 Ready means: `.ship-kit.yml` with three to five `area_labels`, a `build:` block with
 `verify_main`, `try_it` and `required_checks` (the CI job names that must pass), `scripts/build_serial.py`
-present, and kit-status at exit 0 (step 0). If anything is missing, prepare the repository first (once per repository):
+present, and the kit settled in step 0 (kit-status at exit 0, or the owner chose to go on with the kit the
+repository has). If anything else is missing, prepare the repository first (once per repository). When the
+owner chose the repository's kit, prepare only the other items and never run `sync.py`: it would render
+the kit checkout as it is, unreleased changes included.
 
 - **No `.ship-kit.yml` at all:** read the code for the stack, how it installs, runs and is
   tested, and whether pushes to `main` deploy. Write `.ship-kit.yml` as the `new-app` skill

@@ -5,8 +5,9 @@
 - `kit.py status` says, without changing anything, whether this machine is on the current skill-kit: the checkout
   against origin, the installed `sekond-code` plugin against the published one, the account skills against
   `universal/` (what `kit.py check` compares), and whether the outside skills a ship-kit build uses are present
-  (`to-spec`, `impeccable`, `grill-me`; `humanizer` lives on the claude.ai account and is not visible on disk).
-  Each line that is not current names its fix. Exit 0 current, 1 something to do, 2 cannot tell.
+  (`to-spec`, `impeccable`, and the account plugin `humanizer` under `plugins/synced/`).
+  Each line that is not current names its fix. Exit 0 current, 1 something to do, 2 cannot tell (a failed
+  fetch, no synced account folder, an unreadable published plugin version).
 - `dev` (plugin 0.7.7): runs `~/repos/ship-kit/bin/kit-status` (sekond/ship-kit#283) and `kit.py status` before
   the size gate. A repository behind the kit gets `bin/kit-update` once; anything else goes to the owner. skill-kit
   lines never block. Both outcomes go into the report and the build's `Kits` gate line. The build-readiness

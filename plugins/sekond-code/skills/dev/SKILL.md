@@ -37,7 +37,9 @@ Use the folder's real case from then on (`Wattlas`, not `wattlas`).
 Then bring it up to date, without touching work in progress:
 
 ```bash
-cd ~/repos/<repo> && git status --short && git switch main && git pull --rebase
+cd ~/repos/<repo> && git status --short
+B=$(python3 -c "import yaml; print((yaml.safe_load(open('.ship-kit.yml')) or {}).get('integration_branch') or 'main')" 2>/dev/null || echo main)
+echo "integration branch: $B"; git switch "$B" && git pull --rebase
 ```
 
 Uncommitted changes or another branch checked out: stop and say what is there. Never stash
@@ -96,9 +98,10 @@ If the repo has no `.claude/skills/issue/SKILL.md`, it has not adopted ship-kit:
 prepare it as step 2b does (its kit check first). Its `chore/build-ready` PR must land before the issue,
 which branches from the integration branch: show it to the owner with the two notes 2b puts at its gate
 (`verify_main` red on the integration branch; pushes there deploy without `/ship`), and on their word and
-green checks merge it (`gh pr merge <n> --squash`), then switch to the integration branch and pull, `cat`
+green checks merge it (`gh pr merge <n> --squash`), then `git switch "$B" && git pull --rebase` (step 0's `B`), `cat`
 the now-present `.claude/skills/issue/SKILL.md` and continue with the issue. No check reports at all
-(Actions disabled or refused): tell the owner and stop. The owner declines, the kit check stops it, or the
+(`gh pr checks <n>` still says "no checks reported" five minutes after the PR opened: Actions disabled or
+refused): tell the owner and stop. The owner declines, the kit check stops it, or the
 PR is not merged: stop, since there is no `/issue` skill to follow.
 
 ## 2b. Big: the repo's /build
@@ -133,15 +136,15 @@ missing and stop. A repository that already has ship-kit can still take `/issue`
 `.ship-kit.yml` gets nothing until the kit is settled.
 
 - **No `.ship-kit.yml` at all:** read the code for the stack, how it installs, runs and is
-  tested, and whether pushes to `main` deploy. Write `.ship-kit.yml` as the `new-app` skill
+  tested, and whether pushes to the integration branch deploy. Write `.ship-kit.yml` as the `new-app` skill
   describes, and a short `CLAUDE.md` if there is none.
 - **Areas:** three to five nouns that partition this codebase (`api`, `web`, `data`, `repo`).
   Keep existing area labels.
-- **`build:` block:** `verify_main` (the test command that must stay green on `main`), `try_it`
+- **`build:` block:** `verify_main` (the test command that must stay green on the integration branch), `try_it`
   (the exact commands to run the app and where to look, quoted in YAML) and `required_checks`
   (the names of the CI jobs; read them from `.github/workflows`; the loop refuses to start
   with none).
-- If pushes to `main` deploy without `/ship`, say so in the gate.
+- If pushes to the integration branch deploy without `/ship`, say so in the gate.
 
 ```bash
 cd ~/repos/<repo> && python3 ~/repos/ship-kit/sync.py . && python3 scripts/sync_labels.py
@@ -153,10 +156,10 @@ Then, in a separate Bash call:
 ```bash
 cd ~/repos/<repo> && git add -A && git commit -m "[chore] prepare for the build (ship-kit $(cat ~/repos/ship-kit/VERSION))"
 git push -u origin chore/build-ready
-gh pr create --fill --base "$(python3 -c "import yaml; print(yaml.safe_load(open('.ship-kit.yml')).get('integration_branch') or 'main')")" --label chore,no-changelog,no-issue
+gh pr create --fill --base "$(python3 -c "import yaml; print((yaml.safe_load(open('.ship-kit.yml')) or {}).get('integration_branch') or 'main')")" --label chore,no-changelog,no-issue
 ```
 
-Run `verify_main` once on `main`. If it is red before any change, that is the first issue:
+Run `verify_main` once on the integration branch. If it is red before any change, that is the first issue:
 say so in the gate. The preparation PR is merged at the gate together with the PRD; name it there.
 
 ### Run /build

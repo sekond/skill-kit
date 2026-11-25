@@ -2,8 +2,10 @@
 
 ## 0.10.2 — 2026-11-25
 
-- `dev` (plugin 0.7.9): the preparation PR targets the repository's integration branch; in step 2a it is shown
-  with the two notes 2b puts at its gate, and a PR with no check at all stops the run (#28).
+- `dev` (plugin 0.7.9): step 0 switches to the repository's integration branch (`integration_branch` in
+  `.ship-kit.yml`, default `main`) instead of `main` by name, so a repository that builds on `develop` is read and
+  prepared from it; the preparation PR targets that branch; in step 2a it is shown with the two notes 2b puts at
+  its gate, and a PR with no check at all after five minutes stops the run (#28).
 
 ## 0.10.1 — 2026-11-25
 

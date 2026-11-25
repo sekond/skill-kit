@@ -11,13 +11,18 @@ Usage:
     python3 kit.py package              write dist/<name>.zip for each universal skill
     python3 kit.py check [--synced DIR] diff universal/ against ~/.claude/skills/synced/
     python3 kit.py catalog [--check]    regenerate catalog.md (or exit 1 if it is stale)
+    python3 kit.py status [--no-fetch]  is this machine on the current skill-kit? changes nothing
 
 Requires PyYAML.
 """
 from __future__ import annotations
 
 import argparse
+import contextlib
 import filecmp
+import io
+import json
+import subprocess
 import re
 import sys
 import zipfile
@@ -320,6 +325,102 @@ def cmd_catalog(check: bool) -> int:
     return 0
 
 
+# --------------------------------------------------------------------------- status
+
+PLUGIN_ID = "sekond-code@sekond-skills"
+PLUGINS_DEFAULT = Path.home() / ".claude" / "plugins"
+SKILLS_DEFAULT = Path.home() / ".claude" / "skills"
+# Skills from outside this kit that a ship-kit /build or its reviewer uses, and how to tell they are here.
+BUILD_SKILLS = {"to-spec": "plugin mattpocock-skills", "impeccable": "skill or plugin impeccable",
+                "grill-me": "account or local skill grill-me"}
+
+
+def git_out(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", *args], cwd=KIT, capture_output=True, text=True)
+
+
+def installed_plugins(plugins: Path) -> dict[str, str]:
+    """Installed plugin id -> version, from Claude Code's own record."""
+    try:
+        data = json.loads((plugins / "installed_plugins.json").read_text())
+    except (OSError, ValueError):
+        return {}
+    return {k: (v[0].get("version") or "?") for k, v in (data.get("plugins") or {}).items() if v}
+
+
+def status_lines(fetch: bool, plugins: Path, skills: Path, synced: Path) -> tuple[list[str], int]:
+    """The machine's skill-kit state, one line each, and the exit code: 0 current, 1 something to do, 2 cannot
+    tell. Nothing here blocks a build; /dev shows the lines (sekond/ship-kit#283)."""
+    lines, code = [], 0
+    branch = git_out("rev-parse", "--abbrev-ref", "HEAD").stdout.strip() or "?"
+    version = (KIT / "VERSION").read_text().strip()
+    where, ref = f"skill-kit {version} at {KIT} (branch {branch})", "HEAD"
+    if not fetch:
+        lines.append(f"{where}: not compared with origin (--no-fetch)")
+    elif (f := git_out("fetch", "-q", "origin", "main")).returncode:
+        lines.append(f"{where}: fetching origin failed: {(f.stderr or f.stdout).strip()[-200:]}")
+        code = 2
+    else:
+        count = lambda rng: int(git_out("rev-list", "--count", rng).stdout.strip() or 0)
+        behind, ahead = count("HEAD..origin/main"), count("origin/main..HEAD")
+        ref = "origin/main"
+        if behind or ahead or branch != "main":
+            lines.append(f"{where}: {behind} behind and {ahead} ahead of origin/main"
+                         f"{'' if branch == 'main' else ', not on main'}; fix: git -C {KIT} switch main && git -C {KIT} pull --ff-only")
+            code = max(code, 1)
+        else:
+            lines.append(f"{where}: current with origin/main")
+    shown = git_out("show", f"{ref}:plugins/sekond-code/.claude-plugin/plugin.json")
+    try:
+        latest = json.loads(shown.stdout).get("version") if not shown.returncode else None
+    except ValueError:
+        latest = None
+    have = installed_plugins(plugins)
+    if PLUGIN_ID not in have:
+        lines.append(f"plugin sekond-code: not installed; fix: claude plugin install {PLUGIN_ID}")
+        code = max(code, 1)
+    elif latest and have[PLUGIN_ID] != latest:
+        lines.append(f"plugin sekond-code: {have[PLUGIN_ID]} installed, {latest} published; fix: claude plugin "
+                     f"marketplace update sekond-skills && claude plugin update {PLUGIN_ID}")
+        code = max(code, 1)
+    else:
+        lines.append(f"plugin sekond-code: {have[PLUGIN_ID]} installed{'' if latest else ' (published version unknown)'}")
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        rc = cmd_check(synced)
+    rows = out.getvalue().splitlines()
+    bad = [r.split()[1].rstrip(":") for r in rows if r.startswith(("MISSING", "DRIFT"))]
+    if rc == 2:
+        lines.append(f"account skills: not checked ({rows[0] if rows else 'no synced folder'})")
+    elif bad:
+        lines.append(f"account skills: {len(bad)} differ from universal/ ({', '.join(bad)}); fix: python3 kit.py "
+                     "package and upload the zip on claude.ai (Settings, Skills)")
+        code = max(code, 1)
+    else:
+        lines.append(f"account skills: {sum(r.startswith('ok') for r in rows)} match universal/")
+    account = account_dir(synced) if synced.exists() else None
+    present = {
+        "to-spec": any(k.startswith("mattpocock-skills@") for k in have),
+        "impeccable": (skills / "impeccable" / "SKILL.md").is_file() or any(k.startswith("impeccable@") for k in have),
+        "grill-me": (skills / "grill-me" / "SKILL.md").is_file() or bool(account and (account / "grill-me").is_dir()),
+    }
+    missing = [f"{n} ({BUILD_SKILLS[n]})" for n, ok in present.items() if not ok]
+    if missing:
+        lines.append(f"build skills: missing {', '.join(missing)}; a build goes on without them, its reviewer "
+                     "writes `not checked`")
+        code = max(code, 1)
+    else:
+        lines.append(f"build skills: {', '.join(present)} present; humanizer is a claude.ai account plugin, "
+                     "not visible on disk")
+    return lines, code
+
+
+def cmd_status(fetch: bool, plugins: Path, skills: Path, synced: Path) -> int:
+    lines, code = status_lines(fetch, plugins, skills, synced)
+    print("\n".join(lines))
+    return code
+
+
 # ----------------------------------------------------------------------------- main
 
 def main(argv: list[str] | None = None) -> int:
@@ -329,6 +430,10 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("package")
     p = sub.add_parser("check"); p.add_argument("--synced", type=Path, default=SYNCED_DEFAULT)
     p = sub.add_parser("catalog"); p.add_argument("--check", action="store_true")
+    p = sub.add_parser("status"); p.add_argument("--no-fetch", action="store_true")
+    p.add_argument("--plugins", type=Path, default=PLUGINS_DEFAULT)
+    p.add_argument("--skills", type=Path, default=SKILLS_DEFAULT)
+    p.add_argument("--synced", type=Path, default=SYNCED_DEFAULT)
     a = ap.parse_args(argv)
     if a.cmd == "lint":
         return cmd_lint(a.strict)
@@ -338,6 +443,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_check(a.synced)
     if a.cmd == "catalog":
         return cmd_catalog(a.check)
+    if a.cmd == "status":
+        return cmd_status(not a.no_fetch, a.plugins, a.skills, a.synced)
     return 2
 
 

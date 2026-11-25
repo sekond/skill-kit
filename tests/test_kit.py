@@ -176,3 +176,70 @@ def test_no_old_build_process_in_skills():
 def test_build_monitor_carries_the_removal_notice():
     f = Path(__file__).resolve().parents[1] / "plugins/sekond-code/skills/build-monitor/SKILL.md"
     assert "old dispatcher and is about to be removed" in f.read_text(encoding="utf-8")
+
+
+# ----------------------------------------------------------------------------- status
+
+import json  # noqa: E402
+
+
+def machine(tmp_path: Path, plugins: dict, local: tuple = (), account: tuple = ()) -> tuple[Path, Path, Path]:
+    """A fake ~/.claude: installed plugins, local skills, and an account folder with the kit's universal skills."""
+    pl, sk, sy = tmp_path / "plugins", tmp_path / "skills", tmp_path / "synced"
+    pl.mkdir(parents=True)
+    (pl / "installed_plugins.json").write_text(json.dumps({"plugins": {k: [{"version": v}] for k, v in plugins.items()}}))
+    for name in local:
+        (sk / name).mkdir(parents=True)
+        (sk / name / "SKILL.md").write_text("x\n")
+    sy.mkdir()
+    import shutil
+    for s in kit.load_skills(kit.UNIVERSAL, "universal"):
+        shutil.copytree(s.path, sy / s.name)
+    for name in account:
+        (sy / name).mkdir(exist_ok=True)
+    return pl, sk, sy
+
+
+def published() -> str:
+    return json.loads((kit.PLUGIN / ".claude-plugin" / "plugin.json").read_text())["version"]
+
+
+def test_status_all_present_reports_each_part(tmp_path):
+    pl, sk, sy = machine(tmp_path, {kit.PLUGIN_ID: published(), "mattpocock-skills@mattpocock": "1.0"},
+                         local=("impeccable",), account=("grill-me",))
+    lines, code = kit.status_lines(False, pl, sk, sy)
+    text = "\n".join(lines)
+    assert "not compared with origin (--no-fetch)" in text
+    assert f"plugin sekond-code: {published()} installed" in text
+    assert "account skills:" in text and "match universal/" in text
+    assert "build skills: to-spec, impeccable, grill-me present" in text
+    assert code == 0
+
+
+def test_status_names_an_old_or_missing_plugin_with_the_command(tmp_path):
+    pl, sk, sy = machine(tmp_path, {kit.PLUGIN_ID: "0.0.1", "mattpocock-skills@mattpocock": "1.0"},
+                         local=("impeccable", "grill-me"))
+    lines, code = kit.status_lines(False, pl, sk, sy)
+    assert code == 1 and any("0.0.1 installed" in l and "claude plugin update sekond-code@sekond-skills" in l for l in lines)
+    pl2, sk2, sy2 = machine(tmp_path / "b", {}, local=("impeccable", "grill-me"))
+    lines, code = kit.status_lines(False, pl2, sk2, sy2)
+    assert code == 1 and any("not installed; fix: claude plugin install" in l for l in lines)
+
+
+def test_status_names_missing_build_skills_and_account_drift(tmp_path):
+    pl, sk, sy = machine(tmp_path, {kit.PLUGIN_ID: published()})
+    first = kit.load_skills(kit.UNIVERSAL, "universal")[0].name
+    (sy / first / "SKILL.md").write_text("changed on the account\n")
+    lines, code = kit.status_lines(False, pl, sk, sy)
+    text = "\n".join(lines)
+    assert code == 1
+    assert f"account skills: 1 differ from universal/ ({first})" in text
+    assert "missing to-spec (plugin mattpocock-skills), impeccable (skill or plugin impeccable)" in text
+
+
+def test_status_without_a_synced_folder_does_not_guess(tmp_path):
+    pl, sk, sy = machine(tmp_path, {kit.PLUGIN_ID: published(), "mattpocock-skills@m": "1"}, local=("impeccable", "grill-me"))
+    import shutil
+    shutil.rmtree(sy)
+    lines, code = kit.status_lines(False, pl, sk, sy)
+    assert any(l.startswith("account skills: not checked") for l in lines) and code == 0

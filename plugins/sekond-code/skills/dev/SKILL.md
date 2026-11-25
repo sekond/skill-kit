@@ -43,6 +43,22 @@ cd ~/repos/<repo> && git status --short && git switch main && git pull --rebase
 Uncommitted changes or another branch checked out: stop and say what is there. Never stash
 or discard someone's work.
 
+Then the kits, both read-only (sekond/ship-kit#283):
+
+```bash
+~/repos/ship-kit/bin/kit-status ~/repos/<repo>; echo "ship-kit exit $?"
+python3 ~/repos/skill-kit/kit.py status; echo "skill-kit exit $?"
+```
+
+- ship-kit exit 0: go on. Its `next:` names `bin/kit-update <repo>`: run exactly that, once, and run
+  kit-status again; exit 0 then: go on. Anything else (another `next:`, exit 2, a failed kit-update):
+  show its lines and ask the owner whether to go on with the kit the repository has. A repository
+  without `.ship-kit.yml` gets one in step 2b; kit-status says so, which is not a reason to stop.
+- skill-kit: show any line that is not current, with its `fix:`, and go on. Nothing there blocks:
+  a missing build skill means the reviewer writes `not checked`. When the `sekond-code` plugin is
+  behind, say that this `/dev` may itself be the older one.
+- Name both outcomes in the report and, for a build, on its gate (`Kits` line).
+
 ## 1. Size gate
 
 A build costs a milestone's worth of sessions. Decide before anything else:
@@ -80,12 +96,11 @@ cd ~/repos/<repo>
 test -f .ship-kit.yml && echo kit
 python3 -c "import yaml; c=yaml.safe_load(open('.ship-kit.yml')); b=c.get('build') or {}; print('areas', len(c.get('area_labels') or []), 'verify', bool(b.get('verify_main')), 'try_it', bool(b.get('try_it')), 'required_checks', b.get('required_checks'))"
 test -f scripts/build_serial.py && echo serial-loop
-python3 ~/repos/ship-kit/sync.py --check . ; echo "sync exit $?"
 ```
 
 Ready means: `.ship-kit.yml` with three to five `area_labels`, a `build:` block with
 `verify_main`, `try_it` and `required_checks` (the CI job names that must pass), `scripts/build_serial.py`
-present, and no drift. If anything is missing, prepare the repository first (once per repository):
+present, and kit-status at exit 0 (step 0). If anything is missing, prepare the repository first (once per repository):
 
 - **No `.ship-kit.yml` at all:** read the code for the stack, how it installs, runs and is
   tested, and whether pushes to `main` deploy. Write `.ship-kit.yml` as the `new-app` skill

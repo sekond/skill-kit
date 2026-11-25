@@ -94,10 +94,12 @@ Its plan gate and merge rules apply. Report the PR and stop.
 
 If the repo has no `.claude/skills/issue/SKILL.md`, it has not adopted ship-kit: say so and offer to
 prepare it as step 2b does (its kit check first). Its `chore/build-ready` PR must land before the issue,
-which branches from `main`: show it to the owner, and on their word and green checks merge it
-(`gh pr merge <n> --squash`), then `git switch main && git pull --rebase`, `cat` the now-present
-`.claude/skills/issue/SKILL.md` and continue with the issue. The owner declines, the kit check stops it, or
-the PR is not merged: stop, since there is no `/issue` skill to follow.
+which branches from the integration branch: show it to the owner with the two notes 2b puts at its gate
+(`verify_main` red on the integration branch; pushes there deploy without `/ship`), and on their word and
+green checks merge it (`gh pr merge <n> --squash`), then switch to the integration branch and pull, `cat`
+the now-present `.claude/skills/issue/SKILL.md` and continue with the issue. No check reports at all
+(Actions disabled or refused): tell the owner and stop. The owner declines, the kit check stops it, or the
+PR is not merged: stop, since there is no `/issue` skill to follow.
 
 ## 2b. Big: the repo's /build
 
@@ -151,7 +153,7 @@ Then, in a separate Bash call:
 ```bash
 cd ~/repos/<repo> && git add -A && git commit -m "[chore] prepare for the build (ship-kit $(cat ~/repos/ship-kit/VERSION))"
 git push -u origin chore/build-ready
-gh pr create --fill --label chore,no-changelog,no-issue
+gh pr create --fill --base "$(python3 -c "import yaml; print(yaml.safe_load(open('.ship-kit.yml')).get('integration_branch') or 'main')")" --label chore,no-changelog,no-issue
 ```
 
 Run `verify_main` once on `main`. If it is red before any change, that is the first issue:

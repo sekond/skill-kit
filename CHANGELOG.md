@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.2 — 2026-11-25
+
+- `dev` (plugin 0.7.9): the preparation PR targets the repository's integration branch; in step 2a it is shown
+  with the two notes 2b puts at its gate, and a PR with no check at all stops the run (#28).
+
 ## 0.10.1 — 2026-11-25
 
 - `dev` (plugin 0.7.8): kit-status's `next: bin/kit-update would skip …` goes to the owner like the other

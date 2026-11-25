@@ -57,7 +57,8 @@ python3 ~/repos/skill-kit/kit.py status; echo "skill-kit exit $?"
 - ship-kit exit 0: go on. A `next:` line that starts with the kit-update command itself
   (``next: `…/bin/kit-update <repo>` (pulls the kit, syncs, commits and pushes)``): run exactly that,
   once, and run kit-status again; exit 0 then: go on. Anything else (a `next:` that starts with other
-  words, such as "release the kit first" or "the kit checkout is on …", exit 2, a failed kit-update):
+  words, such as "release the kit first", "the kit checkout is on …" or "bin/kit-update would skip …",
+  exit 2, a failed kit-update):
   show its lines and ask the owner whether to go on with the kit the repository has. No: stop here.
 - skill-kit: show any line that is not current, with its `fix:`, and go on; nothing there blocks. A
   missing build skill means `/build` writes the PRD by hand or the reviewer writes `not checked`. When the
@@ -92,7 +93,8 @@ cat ~/repos/<repo>/.claude/skills/issue/SKILL.md
 Its plan gate and merge rules apply. Report the PR and stop.
 
 If the repo has no `.claude/skills/issue/SKILL.md`, it has not adopted ship-kit: say so and offer to
-prepare it as step 2b does (its kit check first), then continue.
+prepare it as step 2b does (its kit check first). Prepared: continue with the issue. The owner declines,
+or the kit check stops it: stop, since there is no `/issue` skill to follow.
 
 ## 2b. Big: the repo's /build
 

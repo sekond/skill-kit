@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.1 — 2026-11-25
+
+- `dev` (plugin 0.7.8): kit-status's `next: bin/kit-update would skip …` goes to the owner like the other
+  non-command `next:` lines; in step 2a, declining the ship-kit preparation, or a kit check that stops it, ends
+  the run (#26).
+
 ## 0.10.0 — 2026-11-25
 
 - `kit.py status` says, without changing anything, whether this machine is on the current skill-kit: the checkout

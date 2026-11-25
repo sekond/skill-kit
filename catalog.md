@@ -31,7 +31,7 @@ Reach: terminals that added the marketplace.
 |---|---|---:|---:|
 | `build-monitor` | Turn this chat into the build monitor, the one place where the owner follows every autonomous build on the homeserver (the serial loop runs as the owner in `cla | 84 | 3 |
 | `build-status` | Show how a serial build (ship-kit scripts/build_serial.py) of any repo under ~/repos is going, from whatever session you are in — is the unit running, the last | 35 | 1 |
-| `dev` | Run any development request on a repo under ~/repos from any homeserver session — a feature, an improvement, a fix or a new app. Sizes it first: a small change | 151 | 1 |
+| `dev` | Run any development request on a repo under ~/repos from any homeserver session — a feature, an improvement, a fix or a new app. Sizes it first: a small change | 155 | 1 |
 | `fact-check` | Systematic claim-by-claim verification for any content before it ships. Modeled on professional fact-checking desks (The New Yorker, ProPublica, IFCN standards) | 30 | 1 |
 | `local-merge` | Use when a PR's GitHub Actions checks were refused (failed in seconds with no steps, billing or spending-limit annotation) and the PR still needs its checks, a | 98 | 1 |
 | `new-app` | Start a new application from one sentence — create the sekond/<name> repo with ship-kit, give it a Remote Control session, then hand over to the repo's /build f | 90 | 1 |

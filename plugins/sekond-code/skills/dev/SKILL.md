@@ -52,10 +52,13 @@ python3 ~/repos/skill-kit/kit.py status; echo "skill-kit exit $?"
 
 - No `.ship-kit.yml` in the repository: kit-status says so (exit 2); that is not a reason to stop, step 2b
   prepares the repository, after checking the kit checkout itself.
-- No `bin/kit-status` (an older ship-kit checkout): say "ship-kit not checked" and go on.
-- ship-kit exit 0: go on. Its `next:` names `bin/kit-update <repo>`: run exactly that, once, and run
-  kit-status again; exit 0 then: go on. Anything else (another `next:`, exit 2, a failed kit-update):
-  show its lines and ask the owner whether to go on with the kit the repository has.
+- No `bin/kit-status` (an older ship-kit checkout): say "ship-kit not checked" and go on; such a checkout
+  is behind its origin, so a repository that needs preparation stops at step 2b's check.
+- ship-kit exit 0: go on. A `next:` line that starts with the kit-update command itself
+  (``next: `…/bin/kit-update <repo>` (pulls the kit, syncs, commits and pushes)``): run exactly that,
+  once, and run kit-status again; exit 0 then: go on. Anything else (a `next:` that starts with other
+  words, such as "release the kit first" or "the kit checkout is on …", exit 2, a failed kit-update):
+  show its lines and ask the owner whether to go on with the kit the repository has. No: stop here.
 - skill-kit: show any line that is not current, with its `fix:`, and go on; nothing there blocks. A
   missing build skill means `/build` writes the PRD by hand or the reviewer writes `not checked`. When the
   `sekond-code` plugin is behind, say that this `/dev` may itself be the older one.
@@ -88,8 +91,8 @@ cat ~/repos/<repo>/.claude/skills/issue/SKILL.md
 
 Its plan gate and merge rules apply. Report the PR and stop.
 
-If the repo has no `.claude/skills/issue/SKILL.md`, it has not adopted ship-kit: say so and
-offer `python3 ~/repos/ship-kit/sync.py .` (see step 1), then continue.
+If the repo has no `.claude/skills/issue/SKILL.md`, it has not adopted ship-kit: say so and offer to
+prepare it as step 2b does (its kit check first), then continue.
 
 ## 2b. Big: the repo's /build
 
@@ -112,14 +115,15 @@ The preparation renders the kit (`sync.py`): the loop's configuration and the `/
 take effect only through a render. So it needs a clean kit checkout first, checked here:
 
 ```bash
-git -C ~/repos/ship-kit fetch -q origin main && git -C ~/repos/ship-kit status -sb | head -1
+git -C ~/repos/ship-kit fetch -q origin main && git -C ~/repos/ship-kit status --porcelain -b
 ls ~/repos/ship-kit/changes | grep -vx README.md
 ```
 
-The first line must read `## main...origin/main` with nothing behind or ahead, and the second must print
-nothing (no unreleased changes). Otherwise, or when the owner chose in step 0 to keep the repository's
-kit, do not prepare: say what is missing and that this repository can take `/issue` sessions but not a
-build until the kit is settled, and stop.
+The status must print exactly one line, `## main...origin/main` (on main, nothing behind or ahead, no
+uncommitted or untracked file), and the second command must print nothing (no unreleased changes).
+Otherwise, or when the owner chose in step 0 to keep the repository's kit, do not prepare: say what is
+missing and stop. A repository that already has ship-kit can still take `/issue` sessions; one without
+`.ship-kit.yml` gets nothing until the kit is settled.
 
 - **No `.ship-kit.yml` at all:** read the code for the stack, how it installs, runs and is
   tested, and whether pushes to `main` deploy. Write `.ship-kit.yml` as the `new-app` skill

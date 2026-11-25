@@ -93,8 +93,11 @@ cat ~/repos/<repo>/.claude/skills/issue/SKILL.md
 Its plan gate and merge rules apply. Report the PR and stop.
 
 If the repo has no `.claude/skills/issue/SKILL.md`, it has not adopted ship-kit: say so and offer to
-prepare it as step 2b does (its kit check first). Prepared: continue with the issue. The owner declines,
-or the kit check stops it: stop, since there is no `/issue` skill to follow.
+prepare it as step 2b does (its kit check first). Its `chore/build-ready` PR must land before the issue,
+which branches from `main`: show it to the owner, and on their word and green checks merge it
+(`gh pr merge <n> --squash`), then `git switch main && git pull --rebase`, `cat` the now-present
+`.claude/skills/issue/SKILL.md` and continue with the issue. The owner declines, the kit check stops it, or
+the PR is not merged: stop, since there is no `/issue` skill to follow.
 
 ## 2b. Big: the repo's /build
 

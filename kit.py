@@ -307,7 +307,7 @@ def account_plugins(plugins: Path) -> tuple[dict[str, Path], set[str]] | None:
             unknown.add(name)
         elif name not in KIT_PLUGINS or origin == ACCOUNT_MARKETPLACE:
             found[name] = folder
-    return found, unknown
+    return found, unknown - set(found)            # a copy of known origin settles it
 
 
 def same_skill_file(rel: str, ours: bytes, theirs: bytes) -> bool:
@@ -369,6 +369,12 @@ def status_lines(fetch: bool, plugins: Path, skills: Path, synced: Path) -> tupl
                      "token) on a current Claude Code, then start a new session")
         code = max(code, 2)
     for name in KIT_PLUGINS if from_account is not None else ():
+        twice = sorted(k for k in own if k.split("@")[0] == name)
+        if twice:
+            lines.append(f"plugin {name}: also installed by this terminal ({', '.join(twice)}), which takes "
+                         "precedence: the account's copy is not loaded here and its updates do not arrive; "
+                         f"fix: claude plugin uninstall {twice[0]}")
+            code = max(code, 1)
         if name in unknown:
             lines.append(f"plugin {name}: a synced copy is here, but its meta file does not say which marketplace "
                          "it came from, so it cannot be compared")
@@ -390,12 +396,6 @@ def status_lines(fetch: bool, plugins: Path, skills: Path, synced: Path) -> tupl
             code = max(code, 1)
         else:
             lines.append(f"plugin {name}: synced from the account and identical to {ref}")
-        twice = sorted(k for k in own if k.split("@")[0] == name)
-        if twice:
-            lines.append(f"plugin {name}: also installed by this terminal ({', '.join(twice)}), which takes "
-                         "precedence: the account's copy is not loaded here and its updates do not arrive; "
-                         f"fix: claude plugin uninstall {twice[0]}")
-            code = max(code, 1)
     account = account_dir(synced) if synced.exists() else None
     if synced.exists() and account is None:
         lines.append(f"uploaded skills: not checked, {synced} holds more than one account folder")
@@ -411,7 +411,8 @@ def status_lines(fetch: bool, plugins: Path, skills: Path, synced: Path) -> tupl
         "impeccable": (skills / "impeccable" / "SKILL.md").is_file() or any(k.startswith("impeccable@") for k in own),
         "humanizer": "humanizer" in (from_account or {}) or any(k.startswith("humanizer@") for k in own),
     }
-    if from_account is None and not present["humanizer"]:
+    unsure = from_account is None and not present["humanizer"]
+    if unsure:
         del present["humanizer"]                  # an account plugin: unknown without the account's sync
     missing = [f"{n} ({BUILD_SKILLS[n]})" for n, ok in present.items() if not ok]
     if missing:
@@ -419,7 +420,7 @@ def status_lines(fetch: bool, plugins: Path, skills: Path, synced: Path) -> tupl
                      "PRD by hand, the reviewer writes `design: not checked` or `copy: not checked`")
         code = max(code, 1)
     else:
-        lines.append(f"build skills: {', '.join(present)} present")
+        lines.append(f"build skills: {', '.join(present)} present" + ("; humanizer not checked" if unsure else ""))
     return lines, code
 
 

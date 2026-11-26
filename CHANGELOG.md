@@ -10,13 +10,16 @@ the release; nothing is uploaded or installed per machine.
   `copywriting`, `minimalist-ui` and `prospecting`, which were never uploaded to the account, and
   `research-led-design`, which was on the account but not in the kit. They are called `sekond:<name>` now.
 - `sekond-code` stays for the skills that need Claude Code.
-- Neither plugin carries a `version` any more, so the account and terminals track the commits of `main`. The
+- Neither plugin carries a `version` any more, so that installations follow the commits of `main` (expected;
+  whether claude.ai picks up a commit without a version change is to be confirmed after this release). The
   separate plugin counter is gone.
 - `kit.py status` reads what the account synced to this machine and compares each plugin's skills with
   `origin/main` (a `SKILL.md` by its parsed frontmatter and body, because claude.ai writes the YAML out again).
   It names a plugin the account did not sync, a synced copy that is behind, a plugin a terminal also installed
-  itself, and uploaded account skills that duplicate the plugin.
-- Removed: `kit.py package`, `kit.py check`, `dist/`, and the terminal's own marketplace install in `setup.sh`.
+  itself (that copy takes precedence, so the account's updates do not arrive there), and uploaded account
+  skills that duplicate the plugin. A terminal that syncs no account plugins at all gets exit 2.
+- Removed: `kit.py package`, `kit.py check`, `dist/`, `post-setup.sh`, and the terminal's own marketplace install in
+  `setup.sh`.
 - `catalog.md` no longer counts `__pycache__` files (#31).
 
 ## 0.10.3 — 2026-11-26

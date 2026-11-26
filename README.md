@@ -49,9 +49,11 @@ individually uploaded account skills that duplicate the plugin.
 1. Edit the skill under `plugins/sekond/skills/` or `plugins/sekond-code/skills/`.
 2. `python3 kit.py lint && python3 -m pytest`
 3. Bump `VERSION`, add a `CHANGELOG.md` line, `python3 kit.py catalog`, commit, open a PR, merge.
-4. Nothing else. The plugins carry no `version`, so the account and every terminal track the commits of
-   `main`. A new session picks the change up; `python3 kit.py status` shows whether it has arrived. If it
-   has not, press **Check for updates** on the marketplace on claude.ai.
+4. Nothing else is expected. The plugins carry no `version`, so that an installation follows the commits of
+   `main`; Claude Code's docs say so for plugins a terminal installs itself, and for the claude.ai side they
+   only say that marketplace plugins "update from their source" (to be confirmed with the first commit after
+   0.11.0). `python3 kit.py status` in a new session shows whether a change has arrived. If it has not, press
+   **Check for updates** on the marketplace on claude.ai.
 
 ## Once per account, in the browser
 
@@ -60,7 +62,9 @@ individually uploaded account skills that duplicate the plugin.
 - Delete individually uploaded skills that the plugin now carries (Customize → Skills); `kit.py status`
   lists them.
 
-A terminal that still has `sekond-code@sekond-skills` from `claude plugin install` loads it twice:
-`claude plugin uninstall sekond-code@sekond-skills`.
+A terminal that still has `sekond-code@sekond-skills` from `claude plugin install` keeps running that copy: it
+takes precedence, the account's copy is not loaded there, and its updates do not arrive. Remove it once with
+`claude plugin uninstall sekond-code@sekond-skills` (`setup.sh` does).
 
-Hand the whole setup to Claude Code with the prompts in `docs/RUNBOOK.md`. See `docs/MIGRATION.md` for the one-time setup per machine and the cleanup plan.
+A new terminal needs `bash setup.sh` once (it removes a terminal-installed copy and ends with `kit.py status`).
+`docs/RUNBOOK.md` and `docs/MIGRATION.md` describe the upload path from before 0.11.0 and are kept as history.

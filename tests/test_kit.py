@@ -148,8 +148,9 @@ def machine(tmp_path: Path, synced: tuple = kit.KIT_PLUGINS, own: dict | None = 
     pl, sk, sy = tmp_path / "plugins", tmp_path / "skills", tmp_path / "synced"
     acct = pl / "synced" / "acct_org"
     acct.mkdir(parents=True)
-    for name in synced:
-        shutil.copytree(kit.KIT / "plugins" / name, acct / name, ignore=shutil.ignore_patterns("__pycache__"))
+    for i, name in enumerate(synced):      # the real layout: a folder per plugin and a meta file beside it
+        shutil.copytree(kit.KIT / "plugins" / name, acct / f"uuid-{i}", ignore=shutil.ignore_patterns("__pycache__"))
+        (acct / f"uuid-{i}.meta.json").write_text(json.dumps({"marketplace_name": kit.ACCOUNT_MARKETPLACE}))
     for i, name in enumerate(others):
         m = acct / f"id{i}" / ".claude-plugin"
         m.mkdir(parents=True)
@@ -198,7 +199,7 @@ def test_status_names_a_plugin_the_account_did_not_sync(tmp_path):
 
 def test_status_names_a_synced_copy_that_differs_and_how_to_update(tmp_path):
     pl, sk, sy = machine(tmp_path)
-    skill = next((pl / "synced" / "acct_org" / "sekond" / "skills").iterdir())
+    skill = next((pl / "synced" / "acct_org" / "uuid-0" / "skills").iterdir())
     (skill / "SKILL.md").write_text((skill / "SKILL.md").read_text() + "\nan older line\n")
     (skill / "extra.md").write_text("only on the account\n")
     lines, code = kit.status_lines(False, pl, sk, sy)
@@ -210,17 +211,40 @@ def test_status_names_a_synced_copy_that_differs_and_how_to_update(tmp_path):
 
 
 def test_a_skill_file_claude_ai_reformatted_counts_as_the_same():
-    ours = "---\nname: a\nallowed-tools:\n  - Bash\n  - Read\n---\n\nBody.\n"
-    theirs = "---\nname: a\nallowed-tools:\n- Bash\n- Read\n---\nBody.\n\n"
-    assert kit.same_skill_file("skills/a/SKILL.md", ours, theirs)
-    assert not kit.same_skill_file("skills/a/SKILL.md", ours, theirs.replace("Read", "Write"))
-    assert not kit.same_skill_file("skills/a/watch.py", "x = 1\n", "x = 2\n")
+    ours = b"---\nname: a\nallowed-tools:\n  - Bash\n  - Read\n---\n\nBody.  \nMore.\n"
+    theirs = b"---\nname: a\nallowed-tools:\n- Bash\n- Read\n---\nBody.\r\nMore.\n\n"
+    assert kit.same_skill_file("skills/a/SKILL.md", ours, theirs), "YAML layout, trailing blanks, line endings"
+    assert not kit.same_skill_file("skills/a/SKILL.md", ours, theirs.replace(b"Read", b"Write"))
+    assert not kit.same_skill_file("skills/a/watch.py", b"x = 1\n", b"x = 2\n")
+    assert kit.same_skill_file("skills/a/watch.py", b"x = 1\r\n", b"x = 1\n")
+    assert kit.same_skill_file("skills/a/logo.png", b"\x89PNG\xff\x00", b"\x89PNG\xff\x00"), "binary files compare"
 
 
 def test_status_names_a_plugin_this_terminal_also_installed(tmp_path):
     text, code = status(tmp_path, own={"sekond-code@sekond-skills": "0.7.10"})
     assert code == 1 and "plugin sekond-code: also installed by this terminal (sekond-code@sekond-skills)" in text
-    assert "claude plugin uninstall sekond-code@sekond-skills" in text
+    assert "takes precedence" in text and "claude plugin uninstall sekond-code@sekond-skills" in text
+
+
+def test_status_cannot_tell_without_one_account_folder(tmp_path):
+    pl, sk, sy = machine(tmp_path)
+    shutil.rmtree(pl / "synced")
+    lines, code = kit.status_lines(False, pl, sk, sy)
+    assert code == 2 and any(l.startswith("account plugins: none synced to this machine") for l in lines)
+    assert not any(l.startswith("plugin sekond") for l in lines), "no install advice for a terminal that does not sync"
+    pl2, sk2, sy2 = machine(tmp_path / "two")
+    (pl2 / "synced" / "other_acct").mkdir()
+    (sy2 / "other_acct").mkdir()
+    (sy2 / "other_acct" / "manifest.json").write_text("{}")
+    lines, code = kit.status_lines(False, pl2, sk2, sy2)
+    assert code == 2 and any("uploaded skills: not checked" in l for l in lines)
+
+
+def test_a_same_named_plugin_from_another_marketplace_is_not_ours(tmp_path):
+    pl, sk, sy = machine(tmp_path)
+    (pl / "synced" / "acct_org" / "uuid-0.meta.json").write_text(json.dumps({"marketplace_name": "someone-else"}))
+    lines, code = kit.status_lines(False, pl, sk, sy)
+    assert code == 1 and any(l.startswith("plugin sekond: not synced from the account") for l in lines)
 
 
 def test_status_names_uploaded_skills_that_duplicate_the_plugin(tmp_path):

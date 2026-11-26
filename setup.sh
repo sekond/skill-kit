@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # skill-kit setup for one terminal machine (Ubuntu server, PC 1, PC 2).
 #
-#   bash setup.sh            full setup: clone/update kit, tests, marketplace + plugin,
-#                            back up stale personal skills, run the drift check
+#   bash setup.sh            full setup: clone/update kit, tests, remove a terminal-installed
+#                            plugin copy, back up stale personal skills, run kit.py status
 #   bash setup.sh --dry-run  show what it would do, change nothing
 #
 # Safe to re-run. Never deletes: stale skills move to ~/.claude/skills-backup/<date>/.
@@ -55,7 +55,8 @@ fi
 
 say "4/7 The account delivers the plugins: no terminal install"
 # The claude.ai account has the skill-kit marketplace added and syncs both plugins to every signed-in
-# terminal. A copy this terminal installed itself would load a second time, so it goes.
+# terminal. A copy this terminal installed itself takes precedence over the account's, so the
+# account's updates would never arrive here: it goes.
 if claude plugin list 2>/dev/null | grep -q "sekond-code@sekond-skills"; then
   run "claude plugin uninstall sekond-code@sekond-skills"
 else ok "no terminal-installed copy of sekond-code"; fi

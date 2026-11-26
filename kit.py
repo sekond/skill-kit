@@ -33,6 +33,7 @@ UNIVERSAL = EVERYWHERE / "skills"
 PLUGIN = KIT / "plugins" / "sekond-code"           # skills that need Claude Code
 PLUGIN_SKILLS = PLUGIN / "skills"
 KIT_PLUGINS = ("sekond", "sekond-code")
+TIER_PLUGIN = {"universal": "sekond", "plugin": "sekond-code"}   # a skill's tier and the plugin that carries it
 CATALOG_YML = KIT / "catalog.yml"
 CATALOG_MD = KIT / "catalog.md"
 SYNCED_DEFAULT = Path.home() / ".claude" / "skills" / "synced"
@@ -161,9 +162,9 @@ def cmd_lint(strict: bool) -> int:
         if len(names[s.name]) > 1:
             errors.append("name exists in both plugins")
         for e in errors:
-            print(f"ERROR   {s.tier}/{s.name}: {e}")
+            print(f"ERROR   {TIER_PLUGIN[s.tier]}/{s.name}: {e}")
         for w in warnings:
-            print(f"warning {s.tier}/{s.name}: {w}")
+            print(f"warning {TIER_PLUGIN[s.tier]}/{s.name}: {w}")
         if errors or (strict and warnings):
             bad += 1
     print(f"{len(skills)} skills, {bad} with problems")
@@ -255,6 +256,7 @@ SKILLS_DEFAULT = Path.home() / ".claude" / "skills"
 BUILD_SKILLS = {"to-spec": "plugin mattpocock-skills, used while /build plans",
                 "impeccable": "skill or plugin impeccable, used by the reviewer",
                 "humanizer": "claude.ai account plugin humanizer, used by workers and the reviewer"}
+ACCOUNT_MARKETPLACE = "skill-kit"                  # the name claude.ai gives the marketplace added from this repo
 ON_CLAUDE_AI = "on claude.ai: Customize, Plugins, marketplace skill-kit"
 
 
@@ -278,26 +280,40 @@ def installed_plugins(plugins: Path) -> dict[str, str]:
     return out
 
 
-def account_plugins(plugins: Path) -> dict[str, Path]:
-    """Name -> folder of the plugins the claude.ai account syncs to this machine (plugins/synced/<account>/<id>/)."""
+def account_plugins(plugins: Path) -> dict[str, Path] | None:
+    """Name -> folder of the plugins the claude.ai account syncs to this machine (plugins/synced/<account>/<id>/,
+    with <id>.meta.json naming the marketplace). A kit plugin counts only from the marketplace `skill-kit`, so a
+    same-named plugin from elsewhere is not taken for ours. None when no account folder or more than one exists:
+    then this terminal syncs no account plugins, or it is unclear which account is meant."""
+    accounts = [p for p in sorted((plugins / "synced").glob("*")) if p.is_dir()]
+    if len(accounts) != 1:
+        return None
     found = {}
-    for manifest in sorted(plugins.glob("synced/*/*/.claude-plugin/plugin.json")):
+    for manifest in sorted(accounts[0].glob("*/.claude-plugin/plugin.json")):
+        folder = manifest.parent.parent
         try:
             name = json.loads(manifest.read_text()).get("name")
         except (OSError, ValueError, AttributeError):
             continue
-        if name:
-            found[name] = manifest.parent.parent
+        try:
+            meta = json.loads((folder.parent / f"{folder.name}.meta.json").read_text())
+        except (OSError, ValueError):
+            meta = {}
+        from_kit = isinstance(meta, dict) and meta.get("marketplace_name") == ACCOUNT_MARKETPLACE
+        if name and (name not in KIT_PLUGINS or from_kit):
+            found[name] = folder
     return found
 
 
-def same_skill_file(rel: str, ours: str, theirs: str) -> bool:
+def same_skill_file(rel: str, ours: bytes, theirs: bytes) -> bool:
     """claude.ai writes a SKILL.md's frontmatter out again in its own YAML layout, so those compare by meaning:
-    the parsed frontmatter and the body. Every other file compares as text."""
+    the parsed frontmatter, and the body without trailing blanks. Every other file compares as bytes, with line
+    endings made the same."""
     if not rel.endswith("SKILL.md"):
-        return ours == theirs
-    a, b = split_frontmatter(ours), split_frontmatter(theirs)
-    return a[0] == b[0] and a[1].strip() == b[1].strip()
+        return ours.replace(b"\r\n", b"\n") == theirs.replace(b"\r\n", b"\n")
+    a, b = (split_frontmatter(x.decode("utf-8", errors="replace")) for x in (ours, theirs))
+    body = lambda t: [line.rstrip() for line in t.strip().splitlines()]
+    return a[0] == b[0] and body(a[1]) == body(b[1])
 
 
 def differs_from(ref: str, plugin: str, synced: Path) -> list[str] | None:
@@ -311,8 +327,8 @@ def differs_from(ref: str, plugin: str, synced: Path) -> list[str] | None:
             if f.is_file() and "__pycache__" not in f.parts}
     out = sorted(set(want) ^ set(have))
     for rel in sorted(set(want) & set(have)):
-        ours = git_out("show", f"{ref}:{want[rel]}").stdout
-        if not same_skill_file(rel, ours, have[rel].read_text(encoding="utf-8", errors="replace")):
+        ours = subprocess.run(["git", "show", f"{ref}:{want[rel]}"], cwd=KIT, capture_output=True).stdout
+        if not same_skill_file(rel, ours, have[rel].read_bytes()):
             out.append(rel)
     return out
 
@@ -341,7 +357,12 @@ def status_lines(fetch: bool, plugins: Path, skills: Path, synced: Path) -> tupl
         else:
             lines.append(f"{where}: current with origin/main")
     from_account, own = account_plugins(plugins), installed_plugins(plugins)
-    for name in KIT_PLUGINS:
+    if from_account is None:
+        lines.append(f"account plugins: none synced to this machine, or more than one account folder under "
+                     f"{plugins / 'synced'}; this terminal must be signed in with the claude.ai account (not a "
+                     "token) on a current Claude Code, then start a new session")
+        code = max(code, 2)
+    for name in KIT_PLUGINS if from_account is not None else ():
         if name not in from_account:
             lines.append(f"plugin {name}: not synced from the account to this machine; fix: {ON_CLAUDE_AI}, install "
                          f"{name}; it arrives with the next new session")
@@ -360,10 +381,14 @@ def status_lines(fetch: bool, plugins: Path, skills: Path, synced: Path) -> tupl
             lines.append(f"plugin {name}: synced from the account and identical to {ref}")
         twice = sorted(k for k in own if k.split("@")[0] == name)
         if twice:
-            lines.append(f"plugin {name}: also installed by this terminal ({', '.join(twice)}), so it loads twice; "
+            lines.append(f"plugin {name}: also installed by this terminal ({', '.join(twice)}), which takes "
+                         "precedence: the account's copy is not loaded here and its updates do not arrive; "
                          f"fix: claude plugin uninstall {twice[0]}")
             code = max(code, 1)
     account = account_dir(synced) if synced.exists() else None
+    if synced.exists() and account is None:
+        lines.append(f"uploaded skills: not checked, {synced} holds more than one account folder")
+        code = max(code, 2)
     ours = {s.name for s in all_skills()}
     uploads = sorted(p.name for p in account.iterdir() if p.is_dir() and p.name in ours) if account else []
     if uploads:
@@ -373,7 +398,7 @@ def status_lines(fetch: bool, plugins: Path, skills: Path, synced: Path) -> tupl
     present = {
         "to-spec": any(k.startswith("mattpocock-skills@") for k in own),
         "impeccable": (skills / "impeccable" / "SKILL.md").is_file() or any(k.startswith("impeccable@") for k in own),
-        "humanizer": "humanizer" in from_account or any(k.startswith("humanizer@") for k in own),
+        "humanizer": "humanizer" in (from_account or {}) or any(k.startswith("humanizer@") for k in own),
     }
     missing = [f"{n} ({BUILD_SKILLS[n]})" for n, ok in present.items() if not ok]
     if missing:

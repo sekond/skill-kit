@@ -173,13 +173,22 @@ def cmd_lint(strict: bool) -> int:
 
 # ------------------------------------------------------------------- account folders
 
+def live_account(root: Path, candidates: list[Path]) -> Path | None:
+    """The account folder Claude Code syncs into now: the only one, or with several (a leftover of an earlier
+    sign-in) the one an empty `.bucket-<folder name>` marker beside them names. None when that does not settle it."""
+    if len(candidates) == 1:
+        return candidates[0]
+    marked = [p for p in candidates if (root / f".bucket-{p.name}").is_file()]
+    return marked[0] if len(marked) == 1 else None
+
+
 def account_dir(synced: Path) -> Path | None:
     """Newer Claude Code versions nest the skills one level down, in a folder per account
-    (<account>_<org>/ with a manifest.json). Use that folder when there is exactly one."""
-    nested = [p for p in synced.iterdir() if p.is_dir() and (p / "manifest.json").is_file()]
+    (<account>_<org>/ with a manifest.json). Use the live one (see live_account)."""
+    nested = [p for p in sorted(synced.iterdir()) if p.is_dir() and (p / "manifest.json").is_file()]
     if not nested:
         return synced
-    return nested[0] if len(nested) == 1 else None
+    return live_account(synced, nested)
 
 
 # -------------------------------------------------------------------------- catalog
@@ -287,10 +296,11 @@ def account_plugins(plugins: Path) -> tuple[dict[str, Path], set[str]] | None:
     readable meta file is of unknown origin. None when no account folder or more than one exists: then this
     terminal syncs no account plugins, or it is unclear which account is meant."""
     accounts = [p for p in sorted((plugins / "synced").glob("*")) if p.is_dir() and not p.name.startswith(".")]
-    if len(accounts) != 1:
+    account = live_account(plugins / "synced", accounts)
+    if account is None:
         return None
     found, unknown = {}, set()
-    for manifest in sorted(accounts[0].glob("*/.claude-plugin/plugin.json")):
+    for manifest in sorted(account.glob("*/.claude-plugin/plugin.json")):
         folder = manifest.parent.parent
         try:
             name = json.loads(manifest.read_text()).get("name")
@@ -364,9 +374,9 @@ def status_lines(fetch: bool, plugins: Path, skills: Path, synced: Path) -> tupl
     synced_here, own = account_plugins(plugins), installed_plugins(plugins)
     from_account, unknown = synced_here if synced_here is not None else (None, set())
     if from_account is None:
-        lines.append(f"account plugins: none synced to this machine, or more than one account folder under "
-                     f"{plugins / 'synced'}; this terminal must be signed in with the claude.ai account (not a "
-                     "token) on a current Claude Code, then start a new session")
+        lines.append(f"account plugins: none synced to this machine, or several account folders under "
+                     f"{plugins / 'synced'} and no `.bucket-<folder>` marker naming one; this terminal must be signed "
+                     "in with the claude.ai account (not a token) on a current Claude Code, then start a new session")
         code = max(code, 2)
     for name in KIT_PLUGINS if from_account is not None else ():
         twice = sorted(k for k in own if k.split("@")[0] == name)
@@ -399,7 +409,7 @@ def status_lines(fetch: bool, plugins: Path, skills: Path, synced: Path) -> tupl
             lines.append(f"plugin {name}: synced from the account and identical to {ref}")
     account = account_dir(synced) if synced.exists() else None
     if synced.exists() and account is None:
-        lines.append(f"uploaded skills: not checked, {synced} holds more than one account folder")
+        lines.append(f"uploaded skills: not checked, {synced} holds several account folders and no marker names one")
         code = max(code, 2)
     ours = {s.name for s in all_skills()}
     uploads = sorted(p.name for p in account.iterdir() if p.is_dir() and p.name in ours) if account else []

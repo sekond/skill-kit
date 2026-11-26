@@ -130,9 +130,11 @@ def test_no_old_build_process_in_skills():
             assert word not in text, f"{f.parent.name} mentions {word}"
 
 
-def test_build_monitor_carries_the_removal_notice():
+def test_build_monitor_is_kept_for_the_serial_loop():
+    # skill-kit#31: ship-kit's docs name the monitor chat as where the serial loop's notices are relayed.
     f = Path(__file__).resolve().parents[1] / "plugins/sekond-code/skills/build-monitor/SKILL.md"
-    assert "old dispatcher and is about to be removed" in f.read_text(encoding="utf-8")
+    text = f.read_text(encoding="utf-8")
+    assert "about to be removed" not in text and "recent" in text and "**Needs you:**" in text
 
 
 # ----------------------------------------------------------------------------- status
@@ -247,6 +249,22 @@ def test_status_cannot_tell_without_one_account_folder(tmp_path):
     (sy2 / "other_acct" / "manifest.json").write_text("{}")
     lines, code = kit.status_lines(False, pl2, sk2, sy2)
     assert code == 2 and any("uploaded skills: not checked" in l for l in lines)
+
+
+def test_a_bucket_marker_names_the_live_account_folder(tmp_path):
+    """skill-kit#34: a leftover account folder from an earlier sign-in; the `.bucket-<folder>` marker beside them
+    names the one Claude Code syncs into, so status can still tell."""
+    pl, sk, sy = machine(tmp_path, uploads=("grill-me",))
+    (pl / "synced" / "a_old_acct").mkdir()                 # sorts first, holds nothing
+    (pl / "synced" / ".bucket-acct_org").write_text("")
+    (sy / "a_old_acct").mkdir()
+    (sy / "a_old_acct" / "manifest.json").write_text("{}")
+    (sy / ".bucket-acct_org").write_text("")
+    lines, code = kit.status_lines(False, pl, sk, sy)
+    assert not any(l.startswith("account plugins: none synced") for l in lines)
+    assert any("uploaded skills: 1 still on the account" in l for l in lines), "the live folder's uploads are read"
+    if committed():
+        assert any(l.startswith("plugin sekond: synced from the account and identical") for l in lines)
 
 
 def test_a_synced_kit_plugin_without_a_meta_file_cannot_be_told(tmp_path):

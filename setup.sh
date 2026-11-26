@@ -56,11 +56,24 @@ fi
 say "4/7 The account delivers the plugins: no terminal install"
 # The claude.ai account has the skill-kit marketplace added and syncs both plugins to every signed-in
 # terminal. A copy this terminal installed itself takes precedence over the account's, so the
-# account's updates would never arrive here: it goes.
+# account's updates would never arrive here: it goes, with the terminal's marketplace registration,
+# once the account's copy is on this machine. "The account's copy" means what kit.py status counts:
+# a synced plugin.json named sekond-code whose <folder>.meta.json names the marketplace skill-kit.
+account_copy() {
+  local m dir
+  for m in "$HOME"/.claude/plugins/synced/*/*/.claude-plugin/plugin.json; do
+    [[ -f "$m" ]] || continue
+    grep -qsE '"name"[[:space:]]*:[[:space:]]*"'"$1"'"' "$m" || continue
+    dir="$(dirname "$(dirname "$m")")"
+    grep -qsE '"marketplace_name"[[:space:]]*:[[:space:]]*"skill-kit"' "$dir.meta.json" && return 0
+  done
+  return 1
+}
 if ! claude plugin list 2>/dev/null | grep -q "sekond-code@sekond-skills"; then
   ok "no terminal-installed copy of sekond-code"
-elif grep -qsE '"name"[[:space:]]*:[[:space:]]*"sekond-code"' "$HOME"/.claude/plugins/synced/*/*/.claude-plugin/plugin.json; then
+elif account_copy sekond-code; then
   run "claude plugin uninstall sekond-code@sekond-skills"
+  run "claude plugin marketplace remove sekond-skills"
 else
   warn "the account has not synced sekond-code to this machine, so the terminal-installed copy stays (sign in with the claude.ai account, start a session, run setup.sh again)"
 fi

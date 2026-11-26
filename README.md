@@ -63,11 +63,14 @@ individually uploaded account skills that duplicate the plugin.
   lists them.
 
 A terminal that still has `sekond-code@sekond-skills` from `claude plugin install` keeps running that copy: it
-takes precedence, the account's copy is not loaded there, and its updates do not arrive. Remove it with
-`claude plugin uninstall sekond-code@sekond-skills`; `setup.sh` does that once the account's copy is on the
-machine. On a machine bootstrapped from claude-config, bootstrap no longer installs it since
-sekond/claude-config#21 and removes it under the same condition; before that PR, every bootstrap installed it
-again. A machine that syncs no account plugins keeps its own copy.
+takes precedence, the account's copy is not loaded there, and its updates do not arrive. Once the account's copy
+of `sekond-code` is on that machine (`kit.py status` says so), remove the terminal's with
+`claude plugin uninstall sekond-code@sekond-skills && claude plugin marketplace remove sekond-skills`. `setup.sh`
+and claude-config's bootstrap (since sekond/claude-config#21) do both under the same condition. Where the
+account's copy of `sekond-code` has not arrived, the terminal keeps its own copy.
+
+Several account folders under `~/.claude/plugins/synced/` (a leftover of an earlier sign-in) are fine:
+`kit.py status` reads the one the `.bucket-<folder>` marker beside them names.
 
 A new terminal needs `bash setup.sh` once (it removes a terminal-installed copy when the account's copy has
 arrived, and ends with `kit.py status`).

@@ -8,7 +8,9 @@ User=<owner> since sekond/ship-kit#243, a user unit before.
     watch.py            follow; print every `ship-kit-monitor` line except `status`, plus a
                         synthetic `quiet` line when no `status` line came for QUIET_MIN minutes
     watch.py --summary  print one JSON object: the latest status per repository, the open
-                        alerts (each with `waits_owner`), and how long the build side has been quiet
+                        alerts (each with `waits_owner`), the serial loop's alerts of the last
+                        RECENT_H hours (`recent`), and how long the build side has been quiet
+                        (`quiet_min`, null where no build user exists to write status lines)
 
 `status` lines (one per clone every 5 minutes) are not printed: they would wake the chat all the
 time. They are stored per repository for `--summary`. The journal is read every 5 seconds from a
@@ -35,6 +37,7 @@ from pathlib import Path
 PREFIX = "ship-kit-monitor "
 QUIET_MIN = float(os.environ.get("BUILD_MONITOR_QUIET_MIN", "11"))
 STALE_MIN = float(os.environ.get("BUILD_MONITOR_STALE_MIN", "120"))
+RECENT_H = float(os.environ.get("BUILD_MONITOR_RECENT_H", "24"))   # how long a serial-loop alert is listed again
 BUILD_USER = os.environ.get("BUILD_MONITOR_USER", "claude-build")
 UNIT_PREFIX = os.environ.get("BUILD_MONITOR_UNIT_PREFIX", "claude-build")
 COMM = os.environ.get("BUILD_MONITOR_COMM", "python3")
@@ -69,11 +72,18 @@ def emit(rec: dict) -> None:
 def summary() -> int:
     statuses = load("status.json", {})
     last = load("last_status.json", {}).get("t", 0)
+    build_uid, _ = watched_uids()
+    # The serial loop writes no status lines and no `cleared`: its alerts (a block, a run end) are kept for
+    # RECENT_H hours so the hourly check can list them again, oldest first.
+    cutoff = time.time() - RECENT_H * 3600
+    recent = sorted((a for a in load("recent.json", []) if isinstance(a, dict) and a.get("t", 0) >= cutoff),
+                    key=lambda a: a.get("t", 0))
     flags = load("alerts.json", {})           # repo|key -> waits_owner, from the alert lines
     # ship-kit 1.46 puts waits_owner in the status line; older lines fall back to the alert lines seen.
     alerts = [{**a, "repo": repo, "waits_owner": bool(a.get("waits_owner", flags.get(f"{repo}|{a.get('key')}")))}
               for repo, s in statuses.items() for a in s.get("alerts") or []]
-    print(json.dumps({"quiet_min": round((time.time() - last) / 60) if last else None,
+    quiet = round((time.time() - last) / 60) if last and build_uid is not None else None   # nobody to be quiet
+    print(json.dumps({"quiet_min": quiet, "recent": recent,
                       "repos": {repo: {k: s.get(k) for k in ("t", "text", "dispatcher", "milestone", "issues", "sessions",
                                                              "paused_until")} for repo, s in statuses.items()},
                       "alerts": alerts}, ensure_ascii=False))
@@ -183,6 +193,12 @@ def follow(poll: float = 5) -> int:
             if rec.get("kind") == "alert" and key:
                 flags[f"{repo}|{key}"] = bool(rec.get("waits_owner"))
                 save("alerts.json", flags)
+            elif rec.get("kind") == "alert":          # the serial loop's notices carry no key (ship-kit#256)
+                cutoff = time.time() - RECENT_H * 3600
+                kept = [a for a in load("recent.json", []) if isinstance(a, dict) and a.get("t", 0) >= cutoff]
+                kept.append({k: rec.get(k) for k in ("t", "repo", "text", "url", "issue", "milestone", "waits_owner")
+                             if rec.get(k) is not None} | {"t": at})
+                save("recent.json", kept[-50:])
             elif rec.get("kind") == "cleared" and key:
                 flags.pop(f"{repo}|{key}", None)
                 save("alerts.json", flags)

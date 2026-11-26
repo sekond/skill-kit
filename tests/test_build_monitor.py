@@ -191,3 +191,26 @@ def test_relays_the_serial_loop_s_system_unit_and_rejects_a_forged_user_unit(tmp
     j.add({"repo": "sekond/x", "kind": "alert", "severity": "critical", "text": "not the build's system unit"},
           unit="", system_unit="claude-build-other.service", uid=os.getuid())
     assert [l["text"] for l in j.watch(2)] == ["#4 blocked: x"]
+
+
+def test_summary_has_no_quiet_without_the_build_user_and_lists_serial_loop_alerts(tmp_path: Path) -> None:
+    """skill-kit#31: no build user means nothing writes status lines, so `quiet_min` is null; the serial loop's
+    alerts (no key, never cleared) are kept for a day as `recent`, oldest first."""
+    j = Journal(tmp_path)
+    env = {"BUILD_MONITOR_USER": "no-such-user-here"}
+    j.env.update(env)
+    j.add("start", uid=os.getuid())
+    assert j.watch(2) == []
+    old = time.time() - 30 * 3600
+    for text, t in (("#4 blocked: x", time.time() - 600), ("#9 blocked: y", time.time() - 300)):
+        j.add({"repo": "sekond/x", "kind": "alert", "severity": "critical", "waits_owner": True, "text": text, "t": t,
+               "url": "https://github.com/sekond/x/issues/4"}, unit="claude-build-serial@x.service", uid=os.getuid())
+    j.watch(2)
+    state = tmp_path / "state"
+    (state / "last_status.json").write_text(json.dumps({"t": old}))          # a stale status from the old user
+    recent = json.loads((state / "recent.json").read_text())
+    (state / "recent.json").write_text(json.dumps([{"t": old, "text": "a day old", "waits_owner": True}] + recent))
+    s = j.summary()
+    assert s["quiet_min"] is None
+    assert [a["text"] for a in s["recent"]] == ["#4 blocked: x", "#9 blocked: y"], "older than a day drops out"
+    assert all(a["waits_owner"] and a["repo"] == "sekond/x" for a in s["recent"])

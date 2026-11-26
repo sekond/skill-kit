@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.3 — 2026-11-26
+
+- `build-monitor` (plugin 0.7.10): nothing is pushed to the phone any more. Critical alerts are relayed in the
+  monitor chat only, marked `**Needs you:**` when they wait for the owner; the hourly check lists alerts that have
+  been open for more than an hour; the night rule and the `PushNotification` tool are gone. The owner's decision of
+  2026-11-26, which replaces the phone channel of sekond/ship-kit#159.
+
 ## 0.10.2 — 2026-11-25
 
 - `dev` (plugin 0.7.9): step 0 switches to the repository's integration branch (`integration_branch` in

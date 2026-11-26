@@ -1,5 +1,9 @@
 # Migration and per-machine setup
 
+> **Historical (before 0.11.0).** This describes the old path, in which universal skills were uploaded to
+> claude.ai as zip files and each terminal installed the plugin itself. Since 0.11.0 the account's `skill-kit`
+> marketplace delivers both plugins everywhere; see the README.
+
 Target: one home per skill, the Ubuntu server as the only place skills are edited, and
 every surface (claude.ai web, phone app, Cowork, cloud sessions, PC 1, PC 2, server) seeing
 the same set.

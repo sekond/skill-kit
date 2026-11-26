@@ -38,7 +38,7 @@ def test_spec_frontmatter_passes(tmp_path):
 def test_code_only_key_fails_in_universal(tmp_path):
     write_skill(tmp_path, "deploy", "description: Deploy.\ndisable-model-invocation: true\n")
     errors, _ = kit.lint_skill(skill(tmp_path, "deploy"))
-    assert any("claude.ai upload rejects" in e for e in errors)
+    assert any("only Claude Code understands" in e for e in errors)
 
 
 def test_code_only_key_ok_in_plugin(tmp_path):
@@ -74,49 +74,6 @@ def test_long_body_warns(tmp_path):
     assert errors == [] and any("500" in w for w in warnings)
 
 
-def test_package_puts_skill_in_named_folder(tmp_path):
-    d = write_skill(tmp_path / "u", "pack-me", "description: x\n")
-    (d / "reference.md").write_text("more", encoding="utf-8")
-    (d / ".hidden").write_text("no", encoding="utf-8")
-    out = kit.package_skill(skill(tmp_path / "u", "pack-me"), tmp_path / "dist")
-    with zipfile.ZipFile(out) as z:
-        names = sorted(z.namelist())
-    assert names == ["pack-me/SKILL.md", "pack-me/reference.md"]
-
-
-def test_check_reports_missing_drift_and_ok(tmp_path, monkeypatch, capsys):
-    uni = tmp_path / "universal"
-    write_skill(uni, "same", "description: a\n")
-    write_skill(uni, "changed", "description: a\n")
-    write_skill(uni, "missing", "description: a\n")
-    synced = tmp_path / "synced"
-    write_skill(synced, "same", "description: a\n")
-    write_skill(synced, "changed", "description: edited\n")
-    write_skill(synced, "pdf", "description: anthropic builtin\n")
-    (tmp_path / "catalog.yml").write_text("external:\n  pdf: {decision: keep}\n", encoding="utf-8")
-    monkeypatch.setattr(kit, "UNIVERSAL", uni)
-    monkeypatch.setattr(kit, "CATALOG_YML", tmp_path / "catalog.yml")
-    rc = kit.cmd_check(synced)
-    out = capsys.readouterr().out
-    assert rc == 1
-    assert "ok       same" in out and "DRIFT    changed" in out and "MISSING  missing" in out
-    assert "unmanaged" not in out  # pdf is declared external
-
-
-def test_check_reads_the_nested_account_folder(tmp_path, monkeypatch, capsys):
-    uni = tmp_path / "universal"
-    write_skill(uni, "same", "description: a\n")
-    account = tmp_path / "synced" / "acct_org"
-    write_skill(account, "same", "description: a\n")
-    (account / "manifest.json").write_text("{}", encoding="utf-8")
-    (tmp_path / "catalog.yml").write_text("external: {}\n", encoding="utf-8")
-    monkeypatch.setattr(kit, "UNIVERSAL", uni)
-    monkeypatch.setattr(kit, "CATALOG_YML", tmp_path / "catalog.yml")
-    rc = kit.cmd_check(tmp_path / "synced")
-    out = capsys.readouterr().out
-    assert rc == 0 and "ok       same" in out and "unmanaged" not in out
-
-
 def test_catalog_renders_tiers_and_external(tmp_path, monkeypatch):
     uni = tmp_path / "universal"
     write_skill(uni, "one", "description: First | skill\n")
@@ -148,10 +105,9 @@ def test_catalog_check_detects_stale(tmp_path, monkeypatch, capsys):
 
 
 def test_plugin_manifest_matches_marketplace():
-    # The manifest version is the plugin's own counter (bumped when plugins/sekond-code changes),
-    # so it is NOT compared with VERSION. It only has to be a valid x.y.z that Claude Code can compare.
+    # No plugin carries a `version`: without one, an account or terminal tracks the repository's commits, so a
+    # push is the release. A fixed version would hold every commit back until someone remembers to raise it.
     import json
-    import re
     market = json.loads((kit.KIT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
     root = market.get("metadata", {}).get("pluginRoot", ".")
     assert market["plugins"]
@@ -159,7 +115,8 @@ def test_plugin_manifest_matches_marketplace():
         src = (kit.KIT / entry["source"]).resolve()
         manifest = json.loads((src / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
         assert manifest["name"] == entry["name"], root
-        assert re.fullmatch(r"\d+\.\d+\.\d+", manifest["version"]), manifest["version"]
+        assert "version" not in manifest, f"{entry['name']}: a fixed version stops updates between bumps"
+    assert [e["name"] for e in market["plugins"]] == list(kit.KIT_PLUGINS)
 
 
 def test_no_old_build_process_in_skills():
@@ -181,89 +138,110 @@ def test_build_monitor_carries_the_removal_notice():
 # ----------------------------------------------------------------------------- status
 
 import json  # noqa: E402
+import shutil  # noqa: E402
 
 
-def machine(tmp_path: Path, plugins: dict, local: tuple = (), account: tuple = (),
-            account_plugins: tuple = ("humanizer",)) -> tuple[Path, Path, Path]:
-    """A fake ~/.claude: installed plugins, the account's plugins, local skills, and an account folder with the
-    kit's universal skills."""
+def machine(tmp_path: Path, synced: tuple = kit.KIT_PLUGINS, own: dict | None = None, local: tuple = ("impeccable",),
+            uploads: tuple = (), others: tuple = ("humanizer",)) -> tuple[Path, Path, Path]:
+    """A fake ~/.claude: the kit's plugins as the account synced them (a copy of this tree's), other account
+    plugins, what the terminal installed itself, local skills, and individually uploaded account skills."""
     pl, sk, sy = tmp_path / "plugins", tmp_path / "skills", tmp_path / "synced"
-    pl.mkdir(parents=True)
-    (pl / "installed_plugins.json").write_text(json.dumps(
-        {"plugins": {k: [{"scope": "user", "version": v}] for k, v in plugins.items()}}))
-    for i, name in enumerate(account_plugins):
-        m = pl / "synced" / "acct_org" / f"id{i}" / ".claude-plugin"
+    acct = pl / "synced" / "acct_org"
+    acct.mkdir(parents=True)
+    for name in synced:
+        shutil.copytree(kit.KIT / "plugins" / name, acct / name, ignore=shutil.ignore_patterns("__pycache__"))
+    for i, name in enumerate(others):
+        m = acct / f"id{i}" / ".claude-plugin"
         m.mkdir(parents=True)
         (m / "plugin.json").write_text(json.dumps({"name": name, "version": "3.1.0"}))
+    own = {"mattpocock-skills@mattpocock": "1.0", **(own or {})}
+    (pl / "installed_plugins.json").write_text(json.dumps(
+        {"plugins": {k: [{"scope": "user", "version": v}] for k, v in own.items()}}))
     for name in local:
         (sk / name).mkdir(parents=True)
         (sk / name / "SKILL.md").write_text("x\n")
-    sy.mkdir()
-    import shutil
-    for s in kit.load_skills(kit.UNIVERSAL, "universal"):
-        shutil.copytree(s.path, sy / s.name)
-    for name in account:
-        (sy / name).mkdir(exist_ok=True)
+    (sy / "acct_org").mkdir(parents=True)
+    (sy / "acct_org" / "manifest.json").write_text("{}")
+    for name in uploads:
+        (sy / "acct_org" / name).mkdir()
     return pl, sk, sy
 
 
-def published() -> str:
-    """The plugin version status compares with when it does not fetch: the committed one (HEAD), not the tree's."""
-    shown = kit.git_out("show", "HEAD:plugins/sekond-code/.claude-plugin/plugin.json").stdout
-    return json.loads(shown)["version"]
-
-
-def test_status_all_present_reports_each_part(tmp_path):
-    pl, sk, sy = machine(tmp_path, {kit.PLUGIN_ID: published(), "mattpocock-skills@mattpocock": "1.0"},
-                         local=("impeccable",), account=("grill-me",))
+def status(tmp_path: Path, **kw) -> tuple[str, int]:
+    """Status against HEAD (no fetch). The tree must be committed for the comparison to mean anything, so a
+    plugin's files are compared with the working tree's own copy: identical unless the test changes them."""
+    pl, sk, sy = machine(tmp_path, **kw)
     lines, code = kit.status_lines(False, pl, sk, sy)
-    text = "\n".join(lines)
+    return "\n".join(lines), code
+
+
+def committed() -> bool:
+    return not kit.git_out("status", "--porcelain", "--", "plugins").stdout.strip()
+
+
+def test_status_all_current_reports_each_part(tmp_path):
+    text, code = status(tmp_path)
     assert "not compared with origin (--no-fetch)" in text
-    assert f"plugin sekond-code: {published()} installed" in text
-    assert "account skills:" in text and "match universal/" in text
     assert "build skills: to-spec, impeccable, humanizer present" in text
-    assert code == 0
+    assert "loads twice" not in text and "uploaded skills" not in text
+    if committed():                     # with uncommitted plugin edits the tree differs from HEAD by design
+        for name in kit.KIT_PLUGINS:
+            assert f"plugin {name}: synced from the account and identical to HEAD" in text
+        assert code == 0
 
 
-def test_status_names_an_old_or_missing_plugin_with_the_command(tmp_path):
-    pl, sk, sy = machine(tmp_path, {kit.PLUGIN_ID: "0.0.1", "mattpocock-skills@mattpocock": "1.0"},
-                         local=("impeccable", "grill-me"))
-    lines, code = kit.status_lines(False, pl, sk, sy)
-    assert code == 1 and any("0.0.1 installed" in l and "claude plugin update sekond-code@sekond-skills" in l for l in lines)
-    pl2, sk2, sy2 = machine(tmp_path / "b", {}, local=("impeccable", "grill-me"))
-    lines, code = kit.status_lines(False, pl2, sk2, sy2)
-    assert code == 1 and any("not installed; fix: claude plugin install" in l for l in lines)
+def test_status_names_a_plugin_the_account_did_not_sync(tmp_path):
+    text, code = status(tmp_path, synced=("sekond-code",))
+    assert code == 1 and "plugin sekond: not synced from the account to this machine" in text
+    assert "Customize, Plugins, marketplace skill-kit, install sekond" in text
 
 
-def test_status_names_missing_build_skills_and_account_drift(tmp_path):
-    pl, sk, sy = machine(tmp_path, {kit.PLUGIN_ID: published()}, account_plugins=())
-    first = kit.load_skills(kit.UNIVERSAL, "universal")[0].name
-    (sy / first / "SKILL.md").write_text("changed on the account\n")
+def test_status_names_a_synced_copy_that_differs_and_how_to_update(tmp_path):
+    pl, sk, sy = machine(tmp_path)
+    skill = next((pl / "synced" / "acct_org" / "sekond" / "skills").iterdir())
+    (skill / "SKILL.md").write_text((skill / "SKILL.md").read_text() + "\nan older line\n")
+    (skill / "extra.md").write_text("only on the account\n")
     lines, code = kit.status_lines(False, pl, sk, sy)
     text = "\n".join(lines)
-    assert code == 1
-    assert f"account skills: 1 differ from universal/ ({first})" in text and f"{kit.KIT}/kit.py package" in text
-    assert "missing to-spec (plugin mattpocock-skills" in text and "impeccable (skill or plugin" in text
-    assert "humanizer (claude.ai account plugin" in text
+    assert code == 1 and "file(s) differ from HEAD" in text
+    assert "Check for updates (or turn on Sync automatically)" in text
+    if committed():
+        assert "plugin sekond: 2 file(s) differ from HEAD" in text
 
 
-def test_status_without_a_synced_folder_does_not_guess(tmp_path):
-    pl, sk, sy = machine(tmp_path, {kit.PLUGIN_ID: published(), "mattpocock-skills@m": "1"}, local=("impeccable", "grill-me"))
-    import shutil
-    shutil.rmtree(sy)
-    lines, code = kit.status_lines(False, pl, sk, sy)
-    assert any(l.startswith("account skills: not checked") for l in lines) and code == 2, "cannot tell"
+def test_a_skill_file_claude_ai_reformatted_counts_as_the_same():
+    ours = "---\nname: a\nallowed-tools:\n  - Bash\n  - Read\n---\n\nBody.\n"
+    theirs = "---\nname: a\nallowed-tools:\n- Bash\n- Read\n---\nBody.\n\n"
+    assert kit.same_skill_file("skills/a/SKILL.md", ours, theirs)
+    assert not kit.same_skill_file("skills/a/SKILL.md", ours, theirs.replace("Read", "Write"))
+    assert not kit.same_skill_file("skills/a/watch.py", "x = 1\n", "x = 2\n")
+
+
+def test_status_names_a_plugin_this_terminal_also_installed(tmp_path):
+    text, code = status(tmp_path, own={"sekond-code@sekond-skills": "0.7.10"})
+    assert code == 1 and "plugin sekond-code: also installed by this terminal (sekond-code@sekond-skills)" in text
+    assert "claude plugin uninstall sekond-code@sekond-skills" in text
+
+
+def test_status_names_uploaded_skills_that_duplicate_the_plugin(tmp_path):
+    text, code = status(tmp_path, uploads=("grill-me", "pricing", "pdf"))
+    assert code == 1 and "uploaded skills: 2 still on the account beside the plugin (grill-me, pricing)" in text
+
+
+def test_status_names_missing_build_skills(tmp_path):
+    text, code = status(tmp_path, local=(), others=(), own={})
+    assert code == 1 and "impeccable (skill or plugin" in text and "humanizer (claude.ai account plugin" in text
 
 
 def test_installed_plugins_prefers_the_user_scope_and_skips_malformed_entries(tmp_path):
     pl = tmp_path / "p"
     pl.mkdir()
     (pl / "installed_plugins.json").write_text(json.dumps({"plugins": {
-        kit.PLUGIN_ID: [{"scope": "project", "projectPath": "/x", "version": "0.7.1"}, {"scope": "user", "version": "0.7.6"}],
+        "a@m": [{"scope": "project", "projectPath": "/x", "version": "0.7.1"}, {"scope": "user", "version": "0.7.6"}],
         "only-project@m": [{"scope": "project", "version": "1.0"}],
         "broken@m": ["not a dict", 5], "odd@m": "nope"}}))
     got = kit.installed_plugins(pl)
-    assert got[kit.PLUGIN_ID] == "0.7.6" and got["only-project@m"] == "1.0"
+    assert got["a@m"] == "0.7.6" and got["only-project@m"] == "1.0"
     assert "broken@m" not in got and "odd@m" not in got
     for bad in ([1, 2], "x", None):
         (pl / "installed_plugins.json").write_text(json.dumps({"plugins": bad}))

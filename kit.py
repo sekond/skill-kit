@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
-"""skill-kit: lint, package, check and catalogue the skills that belong to me.
+"""skill-kit: lint, catalogue and check the skills that belong to me.
 
-Layout:
-    universal/<name>/SKILL.md                 plain skills, uploaded to the claude.ai account
-    plugins/sekond-code/skills/<name>/SKILL.md Claude Code-only skills, served by the marketplace
-    catalog.yml                               decisions about skills the kit does not own
+Layout (one marketplace, two plugins; the claude.ai account syncs both to every surface):
+    plugins/sekond/skills/<name>/SKILL.md       skills for everywhere: chat, mobile, Cowork, Claude Code
+    plugins/sekond-code/skills/<name>/SKILL.md  skills that need Claude Code features
+    catalog.yml                                 decisions about skills the kit does not own
 
 Usage:
     python3 kit.py lint [--strict]      validate every skill; exit 1 on errors
-    python3 kit.py package              write dist/<name>.zip for each universal skill
-    python3 kit.py check [--synced DIR] diff universal/ against ~/.claude/skills/synced/
     python3 kit.py catalog [--check]    regenerate catalog.md (or exit 1 if it is stale)
     python3 kit.py status [--no-fetch]  is this machine on the current skill-kit? changes nothing
 
@@ -19,30 +17,29 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import filecmp
 import io
 import json
 import subprocess
 import re
 import sys
-import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
 
 KIT = Path(__file__).resolve().parent
-UNIVERSAL = KIT / "universal"
-PLUGIN = KIT / "plugins" / "sekond-code"
+EVERYWHERE = KIT / "plugins" / "sekond"            # skills that must work on every surface
+UNIVERSAL = EVERYWHERE / "skills"
+PLUGIN = KIT / "plugins" / "sekond-code"           # skills that need Claude Code
 PLUGIN_SKILLS = PLUGIN / "skills"
-DIST = KIT / "dist"
+KIT_PLUGINS = ("sekond", "sekond-code")
 CATALOG_YML = KIT / "catalog.yml"
 CATALOG_MD = KIT / "catalog.md"
 SYNCED_DEFAULT = Path.home() / ".claude" / "skills" / "synced"
 
-# The Agent Skills spec. claude.ai uploads reject any other frontmatter key.
+# The Agent Skills spec: what every surface understands, chat and mobile included.
 SPEC_KEYS = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
-# Claude Code accepts these on top; allowed only in the plugin tier.
+# Claude Code accepts these on top; allowed only in plugins/sekond-code.
 CODE_KEYS = {
     "when_to_use", "argument-hint", "arguments", "disable-model-invocation", "user-invocable",
     "disallowed-tools", "model", "effort", "context", "agent", "background", "hooks", "paths",
@@ -142,10 +139,10 @@ def lint_skill(s: Skill) -> tuple[list[str], list[str]]:
         extra = (keys & CODE_KEYS)
         if extra:
             errors.append(
-                "claude.ai upload rejects: " + ", ".join(sorted(extra)) +
+                "only Claude Code understands: " + ", ".join(sorted(extra)) +
                 " (move the skill to plugins/sekond-code or drop the keys)")
         if INJECT_INLINE.search(s.body) or INJECT_BLOCK.search(s.body):
-            errors.append("uses !`command` injection, which does not run in synced skills")
+            errors.append("uses !`command` injection, which runs only in Claude Code (move it to plugins/sekond-code)")
     if s.body_lines > MAX_BODY_LINES:
         warnings.append(f"body is {s.body_lines} lines; keep SKILL.md under {MAX_BODY_LINES}, move detail to files")
     if not s.body.strip():
@@ -162,7 +159,7 @@ def cmd_lint(strict: bool) -> int:
     for s in skills:
         errors, warnings = lint_skill(s)
         if len(names[s.name]) > 1:
-            errors.append(f"name also exists in {', '.join(t for t in names[s.name] if t != s.tier)} tier")
+            errors.append("name exists in both plugins")
         for e in errors:
             print(f"ERROR   {s.tier}/{s.name}: {e}")
         for w in warnings:
@@ -173,52 +170,7 @@ def cmd_lint(strict: bool) -> int:
     return 1 if bad else 0
 
 
-# -------------------------------------------------------------------------- package
-
-def package_skill(s: Skill, dest: Path) -> Path:
-    dest.mkdir(parents=True, exist_ok=True)
-    out = dest / f"{s.name}.zip"
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        for f in sorted(p for p in s.path.rglob("*") if p.is_file()):
-            if "__pycache__" in f.parts or f.name.startswith("."):
-                continue
-            z.write(f, Path(s.name) / f.relative_to(s.path))
-    return out
-
-
-def cmd_package() -> int:
-    skills = load_skills(UNIVERSAL, "universal")
-    if not skills:
-        print("universal/ holds no skills yet")
-        return 0
-    rc = 0
-    for s in skills:
-        errors, _ = lint_skill(s)
-        if errors:
-            print(f"skip    {s.name}: fix lint errors first")
-            rc = 1
-            continue
-        print(f"wrote   {package_skill(s, DIST).relative_to(KIT)}")
-    return rc
-
-
-# ---------------------------------------------------------------------------- check
-
-def diff_dirs(a: Path, b: Path) -> list[str]:
-    """Files that differ or exist on one side only, as relative paths."""
-    out: list[str] = []
-    cmp = filecmp.dircmp(a, b, ignore=[".DS_Store", "__pycache__"])
-
-    def walk(c: filecmp.dircmp, prefix: str) -> None:
-        out.extend(f"{prefix}{f} (kit only)" for f in c.left_only)
-        out.extend(f"{prefix}{f} (account only)" for f in c.right_only)
-        out.extend(f"{prefix}{f} (differs)" for f in c.diff_files)
-        for name, sub in c.subdirs.items():
-            walk(sub, f"{prefix}{name}/")
-
-    walk(cmp, "")
-    return out
-
+# ------------------------------------------------------------------- account folders
 
 def account_dir(synced: Path) -> Path | None:
     """Newer Claude Code versions nest the skills one level down, in a folder per account
@@ -227,38 +179,6 @@ def account_dir(synced: Path) -> Path | None:
     if not nested:
         return synced
     return nested[0] if len(nested) == 1 else None
-
-
-def cmd_check(synced: Path) -> int:
-    if not synced.exists():
-        print(f"{synced} not found. Run this on a terminal signed in with the claude.ai account; "
-              "Claude Code downloads the account's skills there.")
-        return 2
-    resolved = account_dir(synced)
-    if resolved is None:
-        print(f"{synced} holds more than one account folder; pass one with --synced")
-        return 2
-    synced = resolved
-    kit = {s.name: s for s in load_skills(UNIVERSAL, "universal")}
-    external = set((load_catalog().get("external") or {}).keys())
-    account = {p.name for p in synced.iterdir() if p.is_dir() and not p.name.startswith(".")}
-    rc = 0
-    for name, s in sorted(kit.items()):
-        if name not in account:
-            print(f"MISSING  {name}: in kit, not on the account (upload dist/{name}.zip)")
-            rc = 1
-            continue
-        d = diff_dirs(s.path, synced / name)
-        if d:
-            rc = 1
-            print(f"DRIFT    {name}:")
-            for line in d:
-                print(f"           {line}")
-        else:
-            print(f"ok       {name}")
-    for name in sorted(account - set(kit) - external):
-        print(f"unmanaged {name}: on the account, not in the kit (add to catalog.yml external: or import it)")
-    return rc
 
 
 # -------------------------------------------------------------------------- catalog
@@ -281,10 +201,11 @@ def render_catalog() -> str:
              "Edit `catalog.yml` or the skills, not this file.", ""]
 
     for tier, root, title, reach in (
-        ("universal", UNIVERSAL, "Universal skills (claude.ai account)",
-         "web, phone, Cowork, cloud sessions, every signed-in terminal"),
+        ("universal", UNIVERSAL, "Skills for everywhere (plugin `sekond`)",
+         "chat on the web, desktop and mobile, Cowork, Claude Code terminals and cloud sessions, through the "
+         "account's `skill-kit` marketplace"),
         ("plugin", PLUGIN_SKILLS, "Claude Code-only skills (plugin `sekond-code`)",
-         "terminals that added the marketplace"),
+         "the same channel; they only do something in Claude Code"),
     ):
         skills = load_skills(root, tier)
         lines += [f"## {title}", "", f"Reach: {reach}.", ""]
@@ -293,7 +214,8 @@ def render_catalog() -> str:
             continue
         lines += ["| Skill | Description | Lines | Files |", "|---|---|---:|---:|"]
         for s in skills:
-            files = sum(1 for p in s.path.rglob("*") if p.is_file())
+            files = sum(1 for p in s.path.rglob("*") if p.is_file() and "__pycache__" not in p.parts
+                        and not p.name.startswith("."))
             lines.append(f"| `{s.name}` | {_cell(s.description[:160])} | {s.body_lines} | {files} |")
         lines.append("")
 
@@ -327,14 +249,13 @@ def cmd_catalog(check: bool) -> int:
 
 # --------------------------------------------------------------------------- status
 
-PLUGIN_ID = "sekond-code@sekond-skills"
 PLUGINS_DEFAULT = Path.home() / ".claude" / "plugins"
 SKILLS_DEFAULT = Path.home() / ".claude" / "skills"
-# Skills from outside this kit that a ship-kit /build or its reviewer uses, and how to tell they are here
-# (grill-me is one of this kit's own universal skills: the account-skills line covers it).
+# Skills from outside this kit that a ship-kit /build or its reviewer uses, and how to tell they are here.
 BUILD_SKILLS = {"to-spec": "plugin mattpocock-skills, used while /build plans",
                 "impeccable": "skill or plugin impeccable, used by the reviewer",
                 "humanizer": "claude.ai account plugin humanizer, used by workers and the reviewer"}
+ON_CLAUDE_AI = "on claude.ai: Customize, Plugins, marketplace skill-kit"
 
 
 def git_out(*args: str) -> subprocess.CompletedProcess:
@@ -342,8 +263,8 @@ def git_out(*args: str) -> subprocess.CompletedProcess:
 
 
 def installed_plugins(plugins: Path) -> dict[str, str]:
-    """Installed plugin id -> version, from Claude Code's own record: the user-scope install, which every
-    session loads; a project-scope one only when there is no user-scope install. Malformed entries are skipped."""
+    """Plugin id -> version of what this terminal installed itself (`claude plugin install`), from Claude Code's
+    own record; the user-scope install first. Malformed entries are skipped."""
     try:
         data = json.loads((plugins / "installed_plugins.json").read_text())
     except (OSError, ValueError):
@@ -357,20 +278,49 @@ def installed_plugins(plugins: Path) -> dict[str, str]:
     return out
 
 
-def account_plugins(plugins: Path) -> set[str]:
-    """Names of the claude.ai account's plugins, which Claude Code downloads to plugins/synced/<account>/<id>/."""
-    names = set()
-    for manifest in plugins.glob("synced/*/*/.claude-plugin/plugin.json"):
+def account_plugins(plugins: Path) -> dict[str, Path]:
+    """Name -> folder of the plugins the claude.ai account syncs to this machine (plugins/synced/<account>/<id>/)."""
+    found = {}
+    for manifest in sorted(plugins.glob("synced/*/*/.claude-plugin/plugin.json")):
         try:
-            names.add(json.loads(manifest.read_text()).get("name") or "")
-        except (OSError, ValueError):
-            pass
-    return names - {""}
+            name = json.loads(manifest.read_text()).get("name")
+        except (OSError, ValueError, AttributeError):
+            continue
+        if name:
+            found[name] = manifest.parent.parent
+    return found
+
+
+def same_skill_file(rel: str, ours: str, theirs: str) -> bool:
+    """claude.ai writes a SKILL.md's frontmatter out again in its own YAML layout, so those compare by meaning:
+    the parsed frontmatter and the body. Every other file compares as text."""
+    if not rel.endswith("SKILL.md"):
+        return ours == theirs
+    a, b = split_frontmatter(ours), split_frontmatter(theirs)
+    return a[0] == b[0] and a[1].strip() == b[1].strip()
+
+
+def differs_from(ref: str, plugin: str, synced: Path) -> list[str] | None:
+    """Skill files of `plugin` that differ between the synced copy and `ref` in the kit, or None when `ref`
+    cannot be read."""
+    tree = git_out("ls-tree", "-r", "-z", "--name-only", ref, f"plugins/{plugin}/skills/")
+    if tree.returncode:
+        return None
+    want = {path.split(f"plugins/{plugin}/", 1)[1]: path for path in tree.stdout.split("\0") if path}
+    have = {str(f.relative_to(synced)): f for f in (synced / "skills").rglob("*")
+            if f.is_file() and "__pycache__" not in f.parts}
+    out = sorted(set(want) ^ set(have))
+    for rel in sorted(set(want) & set(have)):
+        ours = git_out("show", f"{ref}:{want[rel]}").stdout
+        if not same_skill_file(rel, ours, have[rel].read_text(encoding="utf-8", errors="replace")):
+            out.append(rel)
+    return out
 
 
 def status_lines(fetch: bool, plugins: Path, skills: Path, synced: Path) -> tuple[list[str], int]:
-    """The machine's skill-kit state, one line each, and the exit code: 0 current, 1 something to do, 2 cannot
-    tell. Nothing here blocks a build; /dev shows the lines (sekond/ship-kit#283)."""
+    """This machine's skill-kit state, one line each, and the exit code: 0 current, 1 something to do, 2 cannot
+    tell. The account's `skill-kit` marketplace is the one channel: what it synced here is what chat, mobile,
+    Cowork and cloud sessions get too. Nothing here blocks a build; /dev shows the lines (sekond/ship-kit#283)."""
     lines, code = [], 0
     branch = git_out("rev-parse", "--abbrev-ref", "HEAD").stdout.strip() or "?"
     version = (KIT / "VERSION").read_text().strip()
@@ -390,43 +340,40 @@ def status_lines(fetch: bool, plugins: Path, skills: Path, synced: Path) -> tupl
             code = max(code, 1)
         else:
             lines.append(f"{where}: current with origin/main")
-    shown = git_out("show", f"{ref}:plugins/sekond-code/.claude-plugin/plugin.json")
-    try:
-        latest = json.loads(shown.stdout).get("version") if not shown.returncode else None
-    except ValueError:
-        latest = None
-    have = installed_plugins(plugins)
-    if PLUGIN_ID not in have:
-        lines.append(f"plugin sekond-code: not installed; fix: claude plugin install {PLUGIN_ID}")
+    from_account, own = account_plugins(plugins), installed_plugins(plugins)
+    for name in KIT_PLUGINS:
+        if name not in from_account:
+            lines.append(f"plugin {name}: not synced from the account to this machine; fix: {ON_CLAUDE_AI}, install "
+                         f"{name}; it arrives with the next new session")
+            code = max(code, 1)
+            continue
+        diff = differs_from(ref, name, from_account[name])
+        if diff is None:
+            lines.append(f"plugin {name}: synced from the account, but {ref} could not be read to compare")
+            code = max(code, 2)
+        elif diff:
+            lines.append(f"plugin {name}: {len(diff)} file(s) differ from {ref} ({', '.join(diff[:3])}"
+                         f"{', …' if len(diff) > 3 else ''}); fix: {ON_CLAUDE_AI}, Check for updates (or turn on "
+                         "Sync automatically), then start a new session")
+            code = max(code, 1)
+        else:
+            lines.append(f"plugin {name}: synced from the account and identical to {ref}")
+        twice = sorted(k for k in own if k.split("@")[0] == name)
+        if twice:
+            lines.append(f"plugin {name}: also installed by this terminal ({', '.join(twice)}), so it loads twice; "
+                         f"fix: claude plugin uninstall {twice[0]}")
+            code = max(code, 1)
+    account = account_dir(synced) if synced.exists() else None
+    ours = {s.name for s in all_skills()}
+    uploads = sorted(p.name for p in account.iterdir() if p.is_dir() and p.name in ours) if account else []
+    if uploads:
+        lines.append(f"uploaded skills: {len(uploads)} still on the account beside the plugin ({', '.join(uploads)}); "
+                     "fix: delete them on claude.ai (Customize, Skills) once the plugin's skills show up in a chat")
         code = max(code, 1)
-    elif latest and have[PLUGIN_ID] != latest:
-        lines.append(f"plugin sekond-code: {have[PLUGIN_ID]} installed, {latest} published; fix: claude plugin "
-                     f"marketplace update sekond-skills && claude plugin update {PLUGIN_ID}")
-        code = max(code, 1)
-    elif not latest:
-        lines.append(f"plugin sekond-code: {have[PLUGIN_ID]} installed, the published version could not be read")
-        code = max(code, 2)
-    else:
-        lines.append(f"plugin sekond-code: {have[PLUGIN_ID]} installed")
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out):
-        rc = cmd_check(synced)
-    rows = out.getvalue().splitlines()
-    bad = [r.split()[1].rstrip(":") for r in rows if r.startswith(("MISSING", "DRIFT"))]
-    if rc == 2:
-        lines.append(f"account skills: not checked ({rows[0] if rows else 'no synced folder'})")
-        code = max(code, 2)
-    elif bad:
-        lines.append(f"account skills: {len(bad)} differ from universal/ ({', '.join(bad)}); fix: python3 {KIT}/kit.py "
-                     f"package"
-                     " and upload the zip on claude.ai (Settings, Skills)")
-        code = max(code, 1)
-    else:
-        lines.append(f"account skills: {sum(r.startswith('ok') for r in rows)} match universal/")
     present = {
-        "to-spec": any(k.startswith("mattpocock-skills@") for k in have),
-        "impeccable": (skills / "impeccable" / "SKILL.md").is_file() or any(k.startswith("impeccable@") for k in have),
-        "humanizer": "humanizer" in account_plugins(plugins) or any(k.startswith("humanizer@") for k in have),
+        "to-spec": any(k.startswith("mattpocock-skills@") for k in own),
+        "impeccable": (skills / "impeccable" / "SKILL.md").is_file() or any(k.startswith("impeccable@") for k in own),
+        "humanizer": "humanizer" in from_account or any(k.startswith("humanizer@") for k in own),
     }
     missing = [f"{n} ({BUILD_SKILLS[n]})" for n, ok in present.items() if not ok]
     if missing:
@@ -450,8 +397,6 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("lint"); p.add_argument("--strict", action="store_true", help="warnings fail too")
-    sub.add_parser("package")
-    p = sub.add_parser("check"); p.add_argument("--synced", type=Path, default=SYNCED_DEFAULT)
     p = sub.add_parser("catalog"); p.add_argument("--check", action="store_true")
     p = sub.add_parser("status"); p.add_argument("--no-fetch", action="store_true")
     p.add_argument("--plugins", type=Path, default=PLUGINS_DEFAULT)
@@ -460,10 +405,6 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     if a.cmd == "lint":
         return cmd_lint(a.strict)
-    if a.cmd == "package":
-        return cmd_package()
-    if a.cmd == "check":
-        return cmd_check(a.synced)
     if a.cmd == "catalog":
         return cmd_catalog(a.check)
     if a.cmd == "status":

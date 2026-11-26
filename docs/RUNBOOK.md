@@ -1,5 +1,9 @@
 # Runbook for Claude Code
 
+> **Historical (before 0.11.0).** This describes the old path, in which universal skills were uploaded to
+> claude.ai as zip files and each terminal installed the plugin itself. Since 0.11.0 the account's `skill-kit`
+> marketplace delivers both plugins everywhere; see the README.
+
 Paste the matching prompt into a Claude Code session started in your home directory
 (`cd ~ && claude`). Use the server prompt first; the PC prompt only after the server is
 green. Each prompt is self-contained.

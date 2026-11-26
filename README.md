@@ -4,64 +4,63 @@ One source of truth for every skill that belongs to *me* rather than to one repo
 Sibling of [ship-kit](https://github.com/sekond/ship-kit), same discipline: templates in
 git, a sync script, `--check` for drift, `VERSION` and `CHANGELOG.md`.
 
-The Ubuntu server is where skills are written. Nothing is edited on a PC, in
-`~/.claude/skills/synced/`, or on claude.ai directly.
+The Ubuntu server is where skills are written. Nothing is edited on a PC, under `~/.claude/`, or on
+claude.ai directly.
 
-## Where a skill lives
+## One channel
+
+This repository is a plugin marketplace, and the claude.ai account has it added (Customize → Plugins →
+Add marketplace → `sekond/skill-kit`, with **Sync automatically** on). The account syncs its plugins to
+every surface: chat on the web, desktop and mobile, Cowork, Claude Code terminals and Claude Code cloud
+sessions. A push to `main` is the release. There is nothing to upload, package or install per machine.
 
 | A skill belongs to… | Lives in | Reaches |
 |---|---|---|
 | one repository (`/ship`, `/issue`, `/triage`) | that repo's `.claude/skills/`, rendered by **ship-kit** | every clone: PCs, server, cloud sessions |
-| me, and is plain Markdown | `universal/<name>/` here → uploaded to the **claude.ai account** | claude.ai web, phone app, Cowork, cloud sessions, and every terminal signed in with the account |
-| me, and needs Claude Code features (`!` commands, `context: fork`, hooks, `paths`) | `plugins/sekond-code/skills/<name>/` here → **personal plugin marketplace** | each terminal that added the marketplace once |
+| me, and should work everywhere | `plugins/sekond/skills/<name>/` | every surface, as `sekond:<name>` |
+| me, and needs Claude Code features (`!` commands, `context: fork`, hooks, `paths`) | `plugins/sekond-code/skills/<name>/` | the same channel, as `sekond-code:<name>`; it only does something in Claude Code |
 
-Rule of thumb: start a skill in `universal/`. Move it to the plugin only when it needs a
+Rule of thumb: start a skill in `plugins/sekond`. Move it to `plugins/sekond-code` only when it needs a
 Claude Code-only feature. Never keep two copies.
 
-## Constraints on universal skills
+## Constraints on `plugins/sekond`
 
-claude.ai accepts only the Agent Skills spec frontmatter: `name`, `description`, `license`,
-`compatibility`, `metadata`, `allowed-tools`. Any other key (`argument-hint`,
-`disable-model-invocation`, `context`, …) fails the upload. `!`-command injection does not
-run in synced skills. `kit.py lint` enforces this.
-
-## Install the Claude Code-only plugin on a terminal
-
-```text
-/plugin install sekond-code --marketplace sekond/skill-kit
-```
-
-Then in `/plugin` → Marketplaces → `sekond-skills` → *Enable auto-update*.
+Its skills must work in a plain chat, so they use only the Agent Skills spec frontmatter: `name`,
+`description`, `license`, `compatibility`, `metadata`, `allowed-tools`. No Claude Code keys
+(`argument-hint`, `disable-model-invocation`, `context`, …) and no `!`-command injection.
+`kit.py lint` enforces this.
 
 ## Commands
 
 ```bash
 python3 kit.py lint                 # frontmatter, size, description quality; exit 1 on error
-python3 kit.py package              # dist/<name>.zip for each universal skill
-python3 kit.py check                # diff universal/ against ~/.claude/skills/synced/
 python3 kit.py catalog              # regenerate catalog.md from the tree + catalog.yml
 python3 kit.py status               # is this machine on the current skill-kit? changes nothing
 python3 -m pytest                   # tests
 ```
 
-`check` works because Claude Code downloads the account's skills to
-`~/.claude/skills/synced/<name>/` on every signed-in terminal. That folder is the ground
-truth for what the account currently has, so a diff against it is a free drift check. Run
-it on the server after each upload.
+`status` reads what the account synced to this machine (`~/.claude/plugins/synced/`) and compares each
+plugin's skills with `origin/main`. Because every surface gets the same synced copy, that is the check
+for "up to date everywhere". It also names a plugin a terminal installed a second time by itself, and
+individually uploaded account skills that duplicate the plugin.
 
 ## Publish a change
 
-1. Edit the skill under `universal/` or `plugins/sekond-code/skills/`.
+1. Edit the skill under `plugins/sekond/skills/` or `plugins/sekond-code/skills/`.
 2. `python3 kit.py lint && python3 -m pytest`
-3. Bump `VERSION`, add a `CHANGELOG.md` line, commit, push.
-4. Universal skill: `python3 kit.py package`, upload `dist/<name>.zip` on claude.ai
-   (Settings → Skills; replace the existing skill of the same name). Terminals pick it up
-   on their next sync; `kit.py check` goes green.
-5. Plugin skill: nothing else, except that a release which changes anything under
-   `plugins/sekond-code/` also bumps `plugins/sekond-code/.claude-plugin/plugin.json`
-   `version` (Claude Code updates a plugin only when this number grows). It is the plugin's own
-   counter, one patch step per such release, not a copy of `VERSION`: a release that only touches
-   `universal/` leaves it alone, so the two drift apart on purpose (kit 0.8.3, plugin 0.7.3).
-   Marketplaces added from git auto-update when enabled.
+3. Bump `VERSION`, add a `CHANGELOG.md` line, `python3 kit.py catalog`, commit, open a PR, merge.
+4. Nothing else. The plugins carry no `version`, so the account and every terminal track the commits of
+   `main`. A new session picks the change up; `python3 kit.py status` shows whether it has arrived. If it
+   has not, press **Check for updates** on the marketplace on claude.ai.
+
+## Once per account, in the browser
+
+- Add the marketplace and install both plugins (above). The repository is private: the dialog asks to
+  connect GitHub and to give the Claude GitHub App access to it.
+- Delete individually uploaded skills that the plugin now carries (Customize → Skills); `kit.py status`
+  lists them.
+
+A terminal that still has `sekond-code@sekond-skills` from `claude plugin install` loads it twice:
+`claude plugin uninstall sekond-code@sekond-skills`.
 
 Hand the whole setup to Claude Code with the prompts in `docs/RUNBOOK.md`. See `docs/MIGRATION.md` for the one-time setup per machine and the cleanup plan.

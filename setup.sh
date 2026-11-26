@@ -53,14 +53,12 @@ if (( ! DRY )); then
   (cd "$KIT_DIR" && python3 -m pytest -q | tail -1 && python3 kit.py lint | tail -1)
 fi
 
-say "4/7 Personal marketplace + plugin (Claude Code-only skills)"
-if claude plugin marketplace list 2>/dev/null | grep -q "sekond-skills"; then
-  run "claude plugin marketplace update sekond-skills"
-else
-  run "claude plugin marketplace add '$REPO'"
-fi
-if claude plugin list 2>/dev/null | grep -q "sekond-code@sekond-skills"; then ok "sekond-code already installed"
-else run "claude plugin install sekond-code@sekond-skills --scope user"; fi
+say "4/7 The account delivers the plugins: no terminal install"
+# The claude.ai account has the skill-kit marketplace added and syncs both plugins to every signed-in
+# terminal. A copy this terminal installed itself would load a second time, so it goes.
+if claude plugin list 2>/dev/null | grep -q "sekond-code@sekond-skills"; then
+  run "claude plugin uninstall sekond-code@sekond-skills"
+else ok "no terminal-installed copy of sekond-code"; fi
 
 say "5/7 Stale personal skills and commands"
 # Everything that is not the synced folder or the trash is a local copy that can shadow
@@ -90,15 +88,14 @@ if (( ! DRY )); then
     && ok "sync run finished" || warn "sync run failed; are you logged in? run: claude, then /login"
 fi
 
-say "7/7 Drift check against the account"
+say "7/7 Is this machine on the current kit?"
 if (( ! DRY )); then
-  (cd "$KIT_DIR" && python3 kit.py check) && ok "kit and account agree" \
-    || warn "drift above: upload dist/<name>.zip on claude.ai for MISSING/DRIFT lines"
+  (cd "$KIT_DIR" && python3 kit.py status) && ok "kit, account and this machine agree" \
+    || warn "see the lines above: each names its fix"
 fi
 
-say "Done. In a Claude Code session on THIS machine, also run once:"
+say "Done. In a Claude Code session on THIS machine:"
 cat <<'TXT'
-    /plugin            → Marketplaces → sekond-skills → Enable auto-update
-    /skills            → confirm the 8 universal skills appear under "claude.ai sync"
-    /plugin → Stats    → skill usage + context cost (replaces /skill-doctor)
+    /skills            → the kit's skills appear as sekond:<name> and sekond-code:<name>
+    /plugin → Stats    → skill usage + context cost
 TXT

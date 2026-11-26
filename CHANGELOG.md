@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.1 — 2026-11-26
+
+- Imported `frontend-design` (anthropics/skills, Apache-2.0, commit e4bb5d9) into the `sekond` plugin with its
+  `LICENSE.txt`, so it reaches every surface as `sekond:frontend-design`. `taste-skill` (Leonxlnx/taste-skill) is
+  not imported: its main skill is a 36 MB Node/Chrome toolchain with a Stop hook, not plain Markdown; only
+  `minimalist-ui` from that repo is in the kit.
+
 ## 0.11.0 — 2026-11-26
 
 One channel for every skill. The claude.ai account has this repository added as a plugin marketplace, and syncs

@@ -1,6 +1,5 @@
 # Decisions about skills and plugins the kit does not (yet) own.
-# `kit.py catalog` renders this into catalog.md; `kit.py check` treats every key under
-# `external:` as expected on the account (no "unmanaged" warning).
+# `kit.py catalog` renders this into catalog.md.
 #
 # decision: keep | merge | move | drop | review
 #   keep    stays where it is
@@ -13,7 +12,7 @@ inventory_date: 2026-10-30
 
 external:
 
-  # ---- my own account skills: the 8 plain ones were imported into universal/ on 2026-10-30 ---
+  # ---- my own account skills: the 8 plain ones were imported on 2026-10-30 (now plugins/sekond/skills/) ---
   verify-market-data:
     source: own upload
     tier: account (turned off 2026-10-30)
@@ -30,14 +29,14 @@ external:
     source: Anthropic Directory plugin, 22 skills EN + DE
     tier: account plugin
     decision: review
-    why: "Biggest listing cost (22 descriptions). Default keep the EN/DE drafting core; if /plugin → Stats shows the discover-*, illustrate, finde-stil skills unused for 4 weeks, fork the used ones into universal/ and remove the plugin."
+    why: "Biggest listing cost (22 descriptions). Default keep the EN/DE drafting core; if /plugin → Stats shows the discover-*, illustrate, finde-stil skills unused for 4 weeks, fork the used ones into plugins/sekond/skills/ and remove the plugin."
 
   # ---- third-party plugins ---------------------------------------------------------
   linkedin-skills:
     source: marketplace linkedin-skills, 12 skills
     tier: account plugin
     decision: review
-    why: "Default keep. If /plugin → Stats shows only post-writer, humanizer and repurposer invoked, fork those three into universal/ and drop the plugin (employee-advocacy and engager-analytics are team / Apify features)."
+    why: "Default keep. If /plugin → Stats shows only post-writer, humanizer and repurposer invoked, fork those three into plugins/sekond/skills/ and drop the plugin (employee-advocacy and engager-analytics are team / Apify features)."
   humanizer:
     source: Anthropic Directory plugin, 1 skill
     tier: account plugin

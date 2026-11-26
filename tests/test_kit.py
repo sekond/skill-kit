@@ -130,9 +130,11 @@ def test_no_old_build_process_in_skills():
             assert word not in text, f"{f.parent.name} mentions {word}"
 
 
-def test_build_monitor_carries_the_removal_notice():
+def test_build_monitor_is_kept_for_the_serial_loop():
+    # skill-kit#31: ship-kit's docs name the monitor chat as where the serial loop's notices are relayed.
     f = Path(__file__).resolve().parents[1] / "plugins/sekond-code/skills/build-monitor/SKILL.md"
-    assert "old dispatcher and is about to be removed" in f.read_text(encoding="utf-8")
+    text = f.read_text(encoding="utf-8")
+    assert "about to be removed" not in text and "recent" in text and "**Needs you:**" in text
 
 
 # ----------------------------------------------------------------------------- status
@@ -247,6 +249,87 @@ def test_status_cannot_tell_without_one_account_folder(tmp_path):
     (sy2 / "other_acct" / "manifest.json").write_text("{}")
     lines, code = kit.status_lines(False, pl2, sk2, sy2)
     assert code == 2 and any("uploaded skills: not checked" in l for l in lines)
+
+
+def test_a_bucket_marker_names_the_live_account_folder(tmp_path):
+    """skill-kit#34: a leftover account folder from an earlier sign-in; the `.bucket-<folder>` marker beside them
+    names the one Claude Code syncs into, so status can still tell."""
+    pl, sk, sy = machine(tmp_path, uploads=("grill-me",))
+    (pl / "synced" / "a_old_acct").mkdir()                 # sorts first, holds nothing
+    (pl / "synced" / ".bucket-acct_org").write_text("")
+    (sy / "a_old_acct").mkdir()
+    (sy / "a_old_acct" / "manifest.json").write_text("{}")
+    (sy / ".bucket-acct_org").write_text("")
+    lines, code = kit.status_lines(False, pl, sk, sy)
+    assert not any(l.startswith("account plugins: none synced") for l in lines)
+    assert any("uploaded skills: 1 still on the account" in l for l in lines), "the live folder's uploads are read"
+    if committed():
+        assert any(l.startswith("plugin sekond: synced from the account and identical") for l in lines)
+
+
+def test_the_marker_wins_over_a_single_leftover_folder(tmp_path):
+    """The marker names the live folder; a lone folder it does not name is not taken for it."""
+    root = tmp_path / "s"
+    (root / "old").mkdir(parents=True)
+    (root / ".bucket-live").write_text("")
+    assert kit.live_account(root, [root / "old"]) is None
+    (root / "live").mkdir()
+    assert kit.live_account(root, [root / "live", root / "old"]) == root / "live"
+
+
+def test_setup_sh_step_4_counts_only_the_live_folders_copy_and_keeps_going(tmp_path):
+    """setup.sh's guard against a fake claude: uninstall only for a copy from skill-kit in the live folder (kit.py's
+    rule, several markers included); the marketplace goes only when a working plugin list shows none of it left;
+    a failing removal does not stop the script."""
+    import subprocess
+    sh = (kit.KIT / "setup.sh").read_text()
+    step = sh[sh.index('say "4/7'):sh.index('say "5/7')]
+    # layout -> (plugins the step uninstalls, marketplace removed)
+    cases = {"live": (["sekond-code"], False), "leftover": ([], False), "both-kit": (["sekond", "sekond-code"], True),
+             "markers-stale": (["sekond-code"], False), "foreign": ([], False), "no-meta": ([], False),
+             "stuck": ([], False), "list-fails": ([], False)}
+    for layout, (want_uninstalled, want_removed) in cases.items():
+        d = tmp_path / layout
+        (d / "bin").mkdir(parents=True)
+        (d / "bin" / "claude").write_text('#!/bin/sh\ncase "$*" in\n'
+            '  "plugin list") [ -f "$HOME/list-fails" ] && exit 1\n'
+            '    for p in sekond sekond-code; do [ -f "$HOME/gone-$p" ] || echo "  $p@sekond-skills"; done;;\n'
+            '  "plugin marketplace list") echo "  sekond-skills";;\n'
+            '  "plugin uninstall "*) [ -f "$HOME/stuck" ] && exit 1; p=${3%@*}; touch "$HOME/gone-$p";;\n'
+            '  "plugin marketplace remove "*) touch "$HOME/market-removed"; exit 1;;\nesac\n')
+        (d / "bin" / "claude").chmod(0o755)
+        if layout in ("stuck", "list-fails"):
+            (d / layout).write_text("")
+        root = d / ".claude/plugins/synced"
+        acct = root / ("old" if layout == "leftover" else "acct")
+        for name in (("sekond", "sekond-code") if layout == "both-kit" else ("sekond-code",)):
+            m = acct / f"{name}~g2/.claude-plugin"
+            m.mkdir(parents=True)
+            (m / "plugin.json").write_text(json.dumps({"name": name}, indent=2))
+            if layout != "no-meta":
+                market = "someone-else" if layout == "foreign" else "skill-kit"
+                (acct / f"{name}~g2.meta.json").write_text(json.dumps({"marketplace_name": market}))
+        (root / "acct").mkdir(parents=True, exist_ok=True)
+        (root / ".bucket-acct").write_text("")
+        if layout == "markers-stale":                 # a second folder and a marker naming a folder that is gone
+            (root / "other").mkdir()
+            (root / ".bucket-gone").write_text("")
+        script = 'set -euo pipefail\nDRY=0\nsay(){ :; }; ok(){ echo "ok $*"; }; warn(){ echo "warn $*"; }\nrun(){ eval "$@"; }\n'
+        r = subprocess.run(["bash", "-c", script + step + '\necho END'], capture_output=True, text=True,
+                           env={"HOME": str(d), "PATH": f"{d / 'bin'}:/usr/bin:/bin"})
+        assert r.returncode == 0 and r.stdout.strip().endswith("END"), (layout, r.stdout, r.stderr)
+        gone = sorted(p.name[len("gone-"):] for p in d.glob("gone-*"))
+        assert gone == want_uninstalled, (layout, gone)
+        assert (d / "market-removed").exists() == want_removed, layout
+
+
+def test_build_monitor_ready_answers_without_a_build_user():
+    """skill-kit#35 review: without a build user no status is ever fresh, so `ready?` needs its own rule."""
+    text = (kit.KIT / "plugins/sekond-code/skills/build-monitor/SKILL.md").read_text()
+    ready = text[text.index("## ready?"):]
+    assert "`quiet_min` is null" in ready and "Build host ready." in ready
+    hourly = text[text.index("## hourly"):text.index("## Handling a line")]
+    assert "--summary --hourly" in hourly, "only the hourly check uses up `morning`"
 
 
 def test_a_synced_kit_plugin_without_a_meta_file_cannot_be_told(tmp_path):

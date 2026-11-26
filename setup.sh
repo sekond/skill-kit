@@ -56,26 +56,41 @@ fi
 say "4/7 The account delivers the plugins: no terminal install"
 # The claude.ai account has the skill-kit marketplace added and syncs both plugins to every signed-in
 # terminal. A copy this terminal installed itself takes precedence over the account's, so the
-# account's updates would never arrive here: it goes, with the terminal's marketplace registration,
-# once the account's copy is on this machine. "The account's copy" means what kit.py status counts:
-# a synced plugin.json named sekond-code whose <folder>.meta.json names the marketplace skill-kit.
+# account's updates would never arrive here: it goes once the account's copy of that plugin is on this
+# machine, and the terminal's sekond-skills marketplace goes once no plugin of it is left. "The
+# account's copy" is what kit.py status counts too: in the live account folder (the one the
+# .bucket-<folder> marker names, else the only one), a plugin.json of that name whose
+# <folder>.meta.json names the marketplace skill-kit.
+live_account() {
+  local root="$HOME/.claude/plugins/synced" d found=() markers=()
+  for d in "$root"/*/; do [[ -d "$d" ]] && found+=("${d%/}"); done
+  for d in "$root"/.bucket-*; do [[ -f "$d" ]] && markers+=("${d##*/.bucket-}"); done
+  if (( ${#markers[@]} == 1 )); then [[ -d "$root/${markers[0]}" ]] && echo "$root/${markers[0]}"; return 0; fi
+  (( ${#markers[@]} == 0 && ${#found[@]} == 1 )) && echo "${found[0]}"
+  return 0
+}
 account_copy() {
-  local m dir
-  for m in "$HOME"/.claude/plugins/synced/*/*/.claude-plugin/plugin.json; do
-    [[ -f "$m" ]] || continue
-    grep -qsE '"name"[[:space:]]*:[[:space:]]*"'"$1"'"' "$m" || continue
-    dir="$(dirname "$(dirname "$m")")"
-    grep -qsE '"marketplace_name"[[:space:]]*:[[:space:]]*"skill-kit"' "$dir.meta.json" && return 0
+  local acct m
+  acct="$(live_account)"
+  [[ -n "$acct" ]] || return 1
+  for m in "$acct"/*/.claude-plugin/plugin.json; do
+    [[ -f "$m" ]] && grep -qsE '"name"[[:space:]]*:[[:space:]]*"'"$1"'"' "$m" || continue
+    grep -qsE '"marketplace_name"[[:space:]]*:[[:space:]]*"skill-kit"' "$(dirname "$(dirname "$m")").meta.json" && return 0
   done
   return 1
 }
-if ! claude plugin list 2>/dev/null | grep -q "sekond-code@sekond-skills"; then
-  ok "no terminal-installed copy of sekond-code"
-elif account_copy sekond-code; then
-  run "claude plugin uninstall sekond-code@sekond-skills"
-  run "claude plugin marketplace remove sekond-skills"
-else
-  warn "the account has not synced sekond-code to this machine, so the terminal-installed copy stays (sign in with the claude.ai account, start a session, run setup.sh again)"
+listed() { claude plugin list 2>/dev/null || true; }
+for plugin in sekond sekond-code; do
+  if ! grep -qF -- "$plugin@sekond-skills" <<<"$(listed)"; then
+    ok "no terminal-installed copy of $plugin"
+  elif account_copy "$plugin"; then
+    run "claude plugin uninstall $plugin@sekond-skills || true"
+  else
+    warn "the account has not synced $plugin to this machine, so the terminal-installed copy stays (sign in with the claude.ai account, start a session, run setup.sh again)"
+  fi
+done
+if claude plugin marketplace list 2>/dev/null | grep -q "sekond-skills" && ! grep -qF "@sekond-skills" <<<"$(listed)"; then
+  run "claude plugin marketplace remove sekond-skills || true"
 fi
 
 say "5/7 Stale personal skills and commands"

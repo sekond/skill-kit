@@ -267,6 +267,49 @@ def test_a_bucket_marker_names_the_live_account_folder(tmp_path):
         assert any(l.startswith("plugin sekond: synced from the account and identical") for l in lines)
 
 
+def test_the_marker_wins_over_a_single_leftover_folder(tmp_path):
+    """The marker names the live folder; a lone folder it does not name is not taken for it."""
+    root = tmp_path / "s"
+    (root / "old").mkdir(parents=True)
+    (root / ".bucket-live").write_text("")
+    assert kit.live_account(root, [root / "old"]) is None
+    (root / "live").mkdir()
+    assert kit.live_account(root, [root / "live", root / "old"]) == root / "live"
+
+
+def test_setup_sh_step_4_counts_only_the_live_folders_copy_and_keeps_going(tmp_path):
+    """setup.sh's guard against a fake claude: uninstall only for a copy from skill-kit in the live folder; the
+    marketplace goes only when no plugin of it is left; a failing removal does not stop the script."""
+    import subprocess
+    sh = (kit.KIT / "setup.sh").read_text()
+    step = sh[sh.index('say "4/7'):sh.index('say "5/7')]
+    for layout, want_uninstalled in (("live", ["sekond-code"]), ("leftover", []), ("both-kit", ["sekond", "sekond-code"])):
+        d = tmp_path / layout
+        (d / "bin").mkdir(parents=True)
+        (d / "bin" / "claude").write_text('#!/bin/sh\ncase "$*" in\n'
+            '  "plugin list") for p in sekond sekond-code; do [ -f "$HOME/gone-$p" ] || echo "  $p@sekond-skills"; done;;\n'
+            '  "plugin marketplace list") echo "  sekond-skills";;\n'
+            '  "plugin uninstall "*) p=${3%@*}; touch "$HOME/gone-$p";;\n'
+            '  "plugin marketplace remove "*) touch "$HOME/market-removed"; exit 1;;\nesac\n')
+        (d / "bin" / "claude").chmod(0o755)
+        root = d / ".claude/plugins/synced"
+        acct = root / ("old" if layout == "leftover" else "acct")
+        for name in (("sekond", "sekond-code") if layout == "both-kit" else ("sekond-code",)):
+            m = acct / f"{name}~g2/.claude-plugin"
+            m.mkdir(parents=True)
+            (m / "plugin.json").write_text(json.dumps({"name": name}, indent=2))
+            (acct / f"{name}~g2.meta.json").write_text(json.dumps({"marketplace_name": "skill-kit"}))
+        (root / "acct").mkdir(parents=True, exist_ok=True)
+        (root / ".bucket-acct").write_text("")
+        script = 'set -euo pipefail\nDRY=0\nsay(){ :; }; ok(){ echo "ok $*"; }; warn(){ echo "warn $*"; }\nrun(){ eval "$@"; }\n'
+        r = subprocess.run(["bash", "-c", script + step + '\necho END'], capture_output=True, text=True,
+                           env={"HOME": str(d), "PATH": f"{d / 'bin'}:/usr/bin:/bin"})
+        assert r.returncode == 0 and r.stdout.strip().endswith("END"), (layout, r.stdout, r.stderr)
+        gone = sorted(p.name[len("gone-"):] for p in d.glob("gone-*"))
+        assert gone == want_uninstalled, (layout, gone)
+        assert (d / "market-removed").exists() == (layout == "both-kit"), layout
+
+
 def test_a_synced_kit_plugin_without_a_meta_file_cannot_be_told(tmp_path):
     pl, sk, sy = machine(tmp_path)
     (pl / "synced" / "acct_org" / "uuid-0.meta.json").unlink()

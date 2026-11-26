@@ -214,3 +214,47 @@ def test_summary_has_no_quiet_without_the_build_user_and_lists_serial_loop_alert
     assert s["quiet_min"] is None
     assert [a["text"] for a in s["recent"]] == ["#4 blocked: x", "#9 blocked: y"], "older than a day drops out"
     assert all(a["waits_owner"] and a["repo"] == "sekond/x" for a in s["recent"])
+
+
+def test_morning_is_true_once_a_day_from_nine_berlin_time(tmp_path: Path) -> None:
+    """skill-kit#35 review: the hourly check has no clock; --summary tells it when to list `recent`."""
+    import datetime as dt
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("watch", WATCH)
+    w = importlib.util.module_from_spec(spec)
+    os.environ["BUILD_MONITOR_STATE"] = str(tmp_path / "state")
+    try:
+        spec.loader.exec_module(w)
+    finally:
+        del os.environ["BUILD_MONITOR_STATE"]
+    w.watched_uids = lambda: (None, [os.getuid()])
+    seen = []
+
+    class Clock(dt.datetime):
+        at = None
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls.at
+
+    w.datetime = Clock
+    import io
+    import contextlib
+    for hour, day in ((8, 1), (9, 1), (10, 1), (23, 1), (7, 2), (9, 2)):
+        Clock.at = dt.datetime(2026, 12, day, hour, 3, tzinfo=w.TZ)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            w.summary()
+        seen.append(json.loads(out.getvalue())["morning"])
+    assert seen == [False, True, False, False, False, True]
+
+
+def test_without_the_build_user_old_statuses_are_not_reported_and_a_corrupt_recent_is_skipped(tmp_path: Path) -> None:
+    j = Journal(tmp_path)
+    j.env["BUILD_MONITOR_USER"] = "no-such-user-here"
+    state = tmp_path / "state"
+    state.mkdir()
+    (state / "status.json").write_text(json.dumps({"sekond/w": {"t": 1, "alerts": [{"key": "gap-x", "severity": "routine"}]}}))
+    (state / "recent.json").write_text(json.dumps([{"t": "x"}, "junk", {"t": time.time(), "text": "ok"}]))
+    s = j.summary()
+    assert s["repos"] == {} and s["alerts"] == [] and [a["text"] for a in s["recent"]] == ["ok"]

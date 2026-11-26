@@ -53,9 +53,10 @@ skill is running. Run `--summary`. If a critical alert has been open for more th
 the open critical alerts in one chat message, oldest first, each with its command, marked
 `**Needs you:**` where it carries `waits_owner`. If `quiet_min` is over 11, treat it as the `quiet`
 alert (it is null where no build user writes status lines: then there is nothing to be quiet).
-At the first hourly check from 09:00 Europe/Berlin, list the entries of `recent` that carry
-`waits_owner` (the serial loop's blocks and run ends of the last day) in one message, oldest
-first, each with its link; skip it when there are none. Say nothing in the chat unless something
+When `--summary` says `"morning": true` (it does so once a day, on the first check from 09:00
+Europe/Berlin), list the entries of `recent` that carry `waits_owner` (the serial loop's blocks
+and run ends of the last day) in one message, oldest first, each with its link; skip it when
+there are none. Say nothing in the chat unless something
 is wrong.
 
 ## Handling a line

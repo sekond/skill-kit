@@ -174,12 +174,16 @@ def cmd_lint(strict: bool) -> int:
 # ------------------------------------------------------------------- account folders
 
 def live_account(root: Path, candidates: list[Path]) -> Path | None:
-    """The account folder Claude Code syncs into now: the only one, or with several (a leftover of an earlier
-    sign-in) the one an empty `.bucket-<folder name>` marker beside them names. None when that does not settle it."""
-    if len(candidates) == 1:
-        return candidates[0]
-    marked = [p for p in candidates if (root / f".bucket-{p.name}").is_file()]
-    return marked[0] if len(marked) == 1 else None
+    """The account folder Claude Code syncs into now: the one an empty `.bucket-<folder name>` marker beside the
+    folders names (Claude Code writes one), else the only candidate. None when that does not settle it, also when
+    the marker names a folder that is not among the candidates."""
+    markers = [m.name[len(".bucket-"):] for m in root.glob(".bucket-*") if m.is_file()]
+    if len(markers) == 1:
+        return next((p for p in candidates if p.name == markers[0]), None)
+    if len(markers) > 1:
+        marked = [p for p in candidates if p.name in markers]
+        return marked[0] if len(marked) == 1 else None
+    return candidates[0] if len(candidates) == 1 else None
 
 
 def account_dir(synced: Path) -> Path | None:
@@ -293,8 +297,8 @@ def account_plugins(plugins: Path) -> tuple[dict[str, Path], set[str]] | None:
     """(name -> folder, names of unknown origin) of the plugins the claude.ai account syncs to this machine
     (plugins/synced/<account>/<id>/, with <id>.meta.json naming the marketplace). A kit plugin counts only from
     the marketplace `skill-kit`, so a same-named plugin from elsewhere is not taken for ours; one without a
-    readable meta file is of unknown origin. None when no account folder or more than one exists: then this
-    terminal syncs no account plugins, or it is unclear which account is meant."""
+    readable meta file is of unknown origin. None when no live account folder can be told (see live_account):
+    then this terminal syncs no account plugins, or it is unclear which account is meant."""
     accounts = [p for p in sorted((plugins / "synced").glob("*")) if p.is_dir() and not p.name.startswith(".")]
     account = live_account(plugins / "synced", accounts)
     if account is None:

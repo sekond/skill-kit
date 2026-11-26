@@ -1,8 +1,33 @@
 # Changelog
 
-## 0.10.4 — 2026-11-26
+## 0.11.1 — 2026-11-26
 
-- Imported `frontend-design` (anthropics/skills, Apache-2.0, commit e4bb5d9) into `universal/` with its `LICENSE.txt`. `taste-skill` (Leonxlnx/taste-skill) is not imported: its main skill is a 36 MB Node/Chrome toolchain with a Stop hook, not plain Markdown; only `minimalist-ui` from that repo is in the kit.
+- Imported `frontend-design` (anthropics/skills, Apache-2.0, commit e4bb5d9) into the `sekond` plugin with its
+  `LICENSE.txt`, so it reaches every surface as `sekond:frontend-design`. `taste-skill` (Leonxlnx/taste-skill) is
+  not imported: its main skill is a 36 MB Node/Chrome toolchain with a Stop hook, not plain Markdown; only
+  `minimalist-ui` from that repo is in the kit.
+
+## 0.11.0 — 2026-11-26
+
+One channel for every skill. The claude.ai account has this repository added as a plugin marketplace, and syncs
+its plugins to chat (web, desktop, mobile), Cowork, Claude Code terminals and cloud sessions. A push to `main` is
+the release; nothing is uploaded or installed per machine.
+
+- New plugin `sekond` with the skills for every surface: the former `universal/` skills, among them
+  `copywriting`, `minimalist-ui` and `prospecting`, which were never uploaded to the account, and
+  `research-led-design`, which was on the account but not in the kit. They are called `sekond:<name>` now.
+- `sekond-code` stays for the skills that need Claude Code.
+- Neither plugin carries a `version` any more, so that installations follow the commits of `main` (expected;
+  whether claude.ai picks up a commit without a version change is to be confirmed after this release). The
+  separate plugin counter is gone.
+- `kit.py status` reads what the account synced to this machine and compares each plugin's skills with
+  `origin/main` (a `SKILL.md` by its parsed frontmatter and body, because claude.ai writes the YAML out again).
+  It names a plugin the account did not sync, a synced copy that is behind, a plugin a terminal also installed
+  itself (that copy takes precedence, so the account's updates do not arrive there), and uploaded account
+  skills that duplicate the plugin. A terminal that syncs no account plugins at all gets exit 2.
+- Removed: `kit.py package`, `kit.py check`, `dist/`, `post-setup.sh`, and the terminal's own marketplace install in
+  `setup.sh`.
+- `catalog.md` no longer counts `__pycache__` files (#31).
 
 ## 0.10.3 — 2026-11-26
 

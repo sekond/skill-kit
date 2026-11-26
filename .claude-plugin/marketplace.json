@@ -1,6 +1,6 @@
 {
   "name": "sekond-skills",
-  "description": "Sebastian's personal plugins: Claude Code-only skills that the claude.ai account cannot carry.",
+  "description": "Sebastian's personal plugins, synced to every Claude surface through the claude.ai account.",
   "owner": {
     "name": "Sebastian Knödel",
     "url": "https://github.com/sekond"
@@ -10,9 +10,14 @@
   },
   "plugins": [
     {
+      "name": "sekond",
+      "source": "./plugins/sekond",
+      "description": "Skills for every surface: chat on the web, desktop and mobile, Cowork and Claude Code. Plain Agent Skills, no Claude Code-only features."
+    },
+    {
       "name": "sekond-code",
       "source": "./plugins/sekond-code",
-      "description": "Skills that use !-command injection, context: fork, hooks or paths. Universal skills live on the claude.ai account instead."
+      "description": "Skills that need Claude Code: !-command injection, context: fork, hooks or paths. They load everywhere but only do something in Claude Code."
     }
   ]
 }

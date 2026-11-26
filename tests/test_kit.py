@@ -208,7 +208,9 @@ def machine(tmp_path: Path, plugins: dict, local: tuple = (), account: tuple = (
 
 
 def published() -> str:
-    return json.loads((kit.PLUGIN / ".claude-plugin" / "plugin.json").read_text())["version"]
+    """The plugin version status compares with when it does not fetch: the committed one (HEAD), not the tree's."""
+    shown = kit.git_out("show", "HEAD:plugins/sekond-code/.claude-plugin/plugin.json").stdout
+    return json.loads(shown)["version"]
 
 
 def test_status_all_present_reports_each_part(tmp_path):

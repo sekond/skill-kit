@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.4 — 2026-11-26
+
+- Imported `frontend-design` (anthropics/skills, Apache-2.0, commit e4bb5d9) into `universal/` with its `LICENSE.txt`. `taste-skill` (Leonxlnx/taste-skill) is not imported: its main skill is a 36 MB Node/Chrome toolchain with a Stop hook, not plain Markdown; only `minimalist-ui` from that repo is in the kit.
+
 ## 0.10.3 — 2026-11-26
 
 - `build-monitor` (plugin 0.7.10): nothing is pushed to the phone any more. Critical alerts are relayed in the

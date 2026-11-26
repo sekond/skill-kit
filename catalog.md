@@ -13,6 +13,7 @@ Reach: web, phone, Cowork, cloud sessions, every signed-in terminal.
 | `content-strategy` | When the user wants to plan a content strategy, decide what content to create, or figure out what topics to cover. Also use when the user mentions "content stra | 438 | 1 |
 | `copywriting` | When the user wants to write, rewrite, or improve marketing copy for any page, including homepage, landing pages, pricing pages, feature pages, about pages, or | 332 | 4 |
 | `find-skills` | Helps users discover and install agent skills when they ask questions like "how do I do X", "find a skill for X", "is there a skill that can...", or express int | 136 | 1 |
+| `frontend-design` | Guidance for distinctive, intentional visual design when building new UI or reshaping an existing one. Helps with aesthetic direction, typography, and making ch | 67 | 2 |
 | `grill-me` | A relentless interview to sharpen a plan, decision or design. Use when the user says "grill me" or wants their thinking stress-tested before acting. | 27 | 1 |
 | `minimalist-ui` | Clean editorial-style interfaces. Warm monochrome palette, typographic contrast, flat bento grids, muted pastels. No gradients, no heavy shadows. | 81 | 1 |
 | `my-writing-style` | Use when drafting emails or messages Sebastian sends as himself — in German, English or French, to customers, colleagues, partners or applicants. Reproduces his | 34 | 2 |

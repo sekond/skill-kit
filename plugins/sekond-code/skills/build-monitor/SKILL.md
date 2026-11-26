@@ -49,12 +49,12 @@ channel of sekond/ship-kit#159).
 ## hourly (the scheduled prompt)
 
 Do not list or create scheduled tasks here. Re-arm the watch (step 1) only if no Monitor of this
-skill is running. Run `--summary`. If a critical alert has been open for more than an hour, list
+skill is running. Run `python3 ${CLAUDE_SKILL_DIR}/watch.py --summary --hourly`. If a critical alert has been open for more than an hour, list
 the open critical alerts in one chat message, oldest first, each with its command, marked
 `**Needs you:**` where it carries `waits_owner`. If `quiet_min` is over 11, treat it as the `quiet`
 alert (it is null where no build user writes status lines: then there is nothing to be quiet).
-When `--summary` says `"morning": true` (it does so once a day, on the first check from 09:00
-Europe/Berlin), list the entries of `recent` that carry `waits_owner` (the serial loop's blocks
+When it says `"morning": true` (once a day: the first hourly check from 09:00 Europe/Berlin uses
+it up; `start` and `status` run `--summary` without `--hourly` and leave it), list the entries of `recent` that carry `waits_owner` (the serial loop's blocks
 and run ends of the last day) in one message, oldest first, each with its link; skip it when
 there are none. Say nothing in the chat unless something
 is wrong.
@@ -94,4 +94,5 @@ so. For more on an issue, `gh issue view` it.
 Before the owner says `go` on a build contract, say whether the build host is ready. From
 `--summary`, list the open alerts whose key starts with `gap-` or ends in `login` or
 `login-expiring`, plus `disk`, `tmp` and `quiet`. Give each with its command. If none is
-open and the status is fresh, answer `Build host ready.`
+open and the status is fresh, answer `Build host ready.` Where `quiet_min` is null (no build user,
+so no status lines: the serial loop writes none), no open alert from that list is enough.

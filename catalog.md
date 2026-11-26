@@ -31,7 +31,7 @@ Reach: the same channel; they only do something in Claude Code.
 
 | Skill | Description | Lines | Files |
 |---|---|---:|---:|
-| `build-monitor` | Turn this chat into the build monitor, the one place where the owner follows every autonomous build on the homeserver (the serial loop runs as the owner in `cla | 83 | 2 |
+| `build-monitor` | Turn this chat into the build monitor, the one place where the owner follows every autonomous build on the homeserver (the serial loop runs as the owner in `cla | 84 | 2 |
 | `build-status` | Show how a serial build (ship-kit scripts/build_serial.py) of any repo under ~/repos is going, from whatever session you are in — is the unit running, the last | 35 | 1 |
 | `dev` | Run any development request on a repo under ~/repos from any homeserver session — a feature, an improvement, a fix or a new app. Sizes it first: a small change | 170 | 1 |
 | `fact-check` | Systematic claim-by-claim verification for any content before it ships. Modeled on professional fact-checking desks (The New Yorker, ProPublica, IFCN standards) | 30 | 1 |

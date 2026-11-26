@@ -240,13 +240,15 @@ def test_morning_is_true_once_a_day_from_nine_berlin_time(tmp_path: Path) -> Non
     w.datetime = Clock
     import io
     import contextlib
-    for hour, day in ((8, 1), (9, 1), (10, 1), (23, 1), (7, 2), (9, 2)):
+    # (hour, day, hourly): `start` or `status` at 9:30 (no --hourly) reads it and leaves it for the hourly check.
+    for hour, day, hourly in ((8, 1, True), (9, 1, False), (9, 1, True), (10, 1, True), (23, 1, True), (7, 2, True),
+                              (9, 2, True)):
         Clock.at = dt.datetime(2026, 12, day, hour, 3, tzinfo=w.TZ)
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            w.summary()
+            w.summary(hourly)
         seen.append(json.loads(out.getvalue())["morning"])
-    assert seen == [False, True, False, False, False, True]
+    assert seen == [False, True, True, False, False, False, True]
 
 
 def test_without_the_build_user_old_statuses_are_not_reported_and_a_corrupt_recent_is_skipped(tmp_path: Path) -> None:

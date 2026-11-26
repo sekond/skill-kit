@@ -4,19 +4,19 @@
 
 Follow-ups from the reviews of #33 and #30 (#34, #31).
 
-- `setup.sh` counts the account's copy of a plugin the way `kit.py status` does: in the live account folder, a
-  synced `plugin.json` of that name whose meta file names the marketplace `skill-kit`. It handles both plugins,
-  removes each terminal copy whose account copy has arrived, and removes the `sekond-skills` marketplace once no
-  plugin of it is left; a failing removal no longer stops the script.
+- `setup.sh` counts the account's copy of a plugin the way `kit.py status` does: in the live account folder (the
+  one existing folder the `.bucket-<folder>` markers name, else the only folder), a synced `plugin.json` of that name whose meta file names the marketplace `skill-kit`. It handles both plugins,
+  removes each terminal copy whose account copy has arrived, and removes the `sekond-skills` marketplace once a
+  working `claude plugin list` shows no plugin of it left; a failing removal no longer stops the script.
 - `kit.py status` reads the live account folder, the one the `.bucket-<folder>` marker names. Before, several
   folders (a leftover sign-in) meant exit 2 on every run.
 - README: the rule is per plugin, and the uninstall command comes with its condition.
 - `build-monitor`: `--summary` reports no `quiet_min` where no build user writes status lines, so the hourly check
   no longer raises `quiet` every hour on the homeserver. The serial loop's alerts (blocks, run ends) are kept for
-  a day as `recent`, and `--summary` sets `morning` once a day from 09:00 Berlin time, when the hourly check
-  lists those that wait for the owner. Without a build user the old dispatcher's statuses and `gap-*` alerts are
-  no longer reported. The hourly listing
-  marks alerts that wait for the owner. The "about to be removed" note is gone: the monitor is where the serial
+  a day as `recent`, and `--summary` reports `morning` from 09:00 Berlin time until the hourly check
+  (`--summary --hourly`) has seen it, when it lists those that wait for the owner. Without a build user the old
+  dispatcher's statuses and `gap-*` alerts are no longer reported, and `ready?` answers from the open alerts
+  alone. The hourly listing marks alerts that wait for the owner. The "about to be removed" note is gone: the monitor is where the serial
   loop's notices are relayed.
 
 ## 0.11.1 — 2026-11-26

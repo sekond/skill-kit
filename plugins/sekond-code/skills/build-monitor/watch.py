@@ -12,7 +12,9 @@ User=<owner> since sekond/ship-kit#243, a user unit before.
                         RECENT_H hours (`recent`), and how long the build side has been quiet
                         (`quiet_min`, null where no build user exists to write status lines; then
                         `repos` and `alerts` are empty, as only that user wrote them), and
-                        `morning`: true on the first call at or after 09:00 Europe/Berlin each day
+                        `morning`: true until the first `--summary --hourly` at or after 09:00
+                        Europe/Berlin each day has used it up (a call without --hourly, from
+                        `start` or `status`, only reads it)
 
 `status` lines (one per clone every 5 minutes) are not printed: they would wake the chat all the
 time. They are stored per repository for `--summary`. The journal is read every 5 seconds from a
@@ -79,7 +81,7 @@ def emit(rec: dict) -> None:
     print(PREFIX + json.dumps(rec, ensure_ascii=False), flush=True)
 
 
-def summary() -> int:
+def summary(hourly: bool = False) -> int:
     statuses = load("status.json", {})
     last = load("last_status.json", {}).get("t", 0)
     build_uid, _ = watched_uids()
@@ -87,11 +89,11 @@ def summary() -> int:
     # RECENT_H hours so the hourly check can list them again, oldest first.
     cutoff = time.time() - RECENT_H * 3600
     recent = sorted((a for a in load("recent.json", []) if is_alert(a) and a["t"] >= cutoff), key=lambda a: a["t"])
-    # `morning`: true on the first --summary at or after MORNING_HOUR Berlin time each day, so the hourly check
+    # `morning`: true from MORNING_HOUR Berlin time until the hourly check (--hourly) has seen it once that day, so it
     # knows when to list `recent` without a clock of its own and without remembering what it posted.
     now = datetime.now(TZ)
     morning = now.hour >= MORNING_HOUR and load("morning.json", {}).get("date") != now.date().isoformat()
-    if morning:
+    if morning and hourly:
         save("morning.json", {"date": now.date().isoformat()})
     if build_uid is None:                     # status lines and their alerts came only from the old build user
         statuses = {}
@@ -236,4 +238,4 @@ def follow(poll: float = 5) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(summary() if "--summary" in sys.argv[1:] else follow())
+    sys.exit(summary("--hourly" in sys.argv[1:]) if "--summary" in sys.argv[1:] else follow())

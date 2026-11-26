@@ -217,6 +217,7 @@ def test_a_skill_file_claude_ai_reformatted_counts_as_the_same():
     assert not kit.same_skill_file("skills/a/SKILL.md", ours, theirs.replace(b"Read", b"Write"))
     assert not kit.same_skill_file("skills/a/watch.py", b"x = 1\n", b"x = 2\n")
     assert kit.same_skill_file("skills/a/watch.py", b"x = 1\r\n", b"x = 1\n")
+    assert kit.same_skill_file("skills/a/SKILL.md", ours, ours.replace(b"\n", b"\r\n")), "CRLF throughout"
     assert kit.same_skill_file("skills/a/logo.png", b"\x89PNG\xff\x00", b"\x89PNG\xff\x00"), "binary files compare"
 
 
@@ -232,12 +233,24 @@ def test_status_cannot_tell_without_one_account_folder(tmp_path):
     lines, code = kit.status_lines(False, pl, sk, sy)
     assert code == 2 and any(l.startswith("account plugins: none synced to this machine") for l in lines)
     assert not any(l.startswith("plugin sekond") for l in lines), "no install advice for a terminal that does not sync"
+    assert not any("missing" in l and "humanizer" in l for l in lines), "an account plugin is unknown, not missing"
     pl2, sk2, sy2 = machine(tmp_path / "two")
     (pl2 / "synced" / "other_acct").mkdir()
     (sy2 / "other_acct").mkdir()
     (sy2 / "other_acct" / "manifest.json").write_text("{}")
     lines, code = kit.status_lines(False, pl2, sk2, sy2)
     assert code == 2 and any("uploaded skills: not checked" in l for l in lines)
+
+
+def test_a_synced_kit_plugin_without_a_meta_file_cannot_be_told(tmp_path):
+    pl, sk, sy = machine(tmp_path)
+    (pl / "synced" / "acct_org" / "uuid-0.meta.json").unlink()
+    (pl / "synced" / "acct_org" / ".staging").mkdir()          # a hidden folder is not a second account
+    bad = pl / "synced" / "acct_org" / "odd" / ".claude-plugin"
+    bad.mkdir(parents=True)
+    (bad / "plugin.json").write_text(json.dumps({"name": ["not", "a", "string"]}))
+    lines, code = kit.status_lines(False, pl, sk, sy)
+    assert code == 2 and any(l.startswith("plugin sekond: a synced copy is here, but its meta file") for l in lines)
 
 
 def test_a_same_named_plugin_from_another_marketplace_is_not_ours(tmp_path):

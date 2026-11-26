@@ -57,9 +57,13 @@ say "4/7 The account delivers the plugins: no terminal install"
 # The claude.ai account has the skill-kit marketplace added and syncs both plugins to every signed-in
 # terminal. A copy this terminal installed itself takes precedence over the account's, so the
 # account's updates would never arrive here: it goes.
-if claude plugin list 2>/dev/null | grep -q "sekond-code@sekond-skills"; then
+if ! claude plugin list 2>/dev/null | grep -q "sekond-code@sekond-skills"; then
+  ok "no terminal-installed copy of sekond-code"
+elif grep -qs '"name": *"sekond-code"' "$HOME"/.claude/plugins/synced/*/*/.claude-plugin/plugin.json; then
   run "claude plugin uninstall sekond-code@sekond-skills"
-else ok "no terminal-installed copy of sekond-code"; fi
+else
+  warn "the account has not synced sekond-code to this machine, so the terminal-installed copy stays (sign in with the claude.ai account, start a session, run setup.sh again)"
+fi
 
 say "5/7 Stale personal skills and commands"
 # Everything that is not the synced folder or the trash is a local copy that can shadow

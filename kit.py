@@ -280,29 +280,34 @@ def installed_plugins(plugins: Path) -> dict[str, str]:
     return out
 
 
-def account_plugins(plugins: Path) -> dict[str, Path] | None:
-    """Name -> folder of the plugins the claude.ai account syncs to this machine (plugins/synced/<account>/<id>/,
-    with <id>.meta.json naming the marketplace). A kit plugin counts only from the marketplace `skill-kit`, so a
-    same-named plugin from elsewhere is not taken for ours. None when no account folder or more than one exists:
-    then this terminal syncs no account plugins, or it is unclear which account is meant."""
-    accounts = [p for p in sorted((plugins / "synced").glob("*")) if p.is_dir()]
+def account_plugins(plugins: Path) -> tuple[dict[str, Path], set[str]] | None:
+    """(name -> folder, names of unknown origin) of the plugins the claude.ai account syncs to this machine
+    (plugins/synced/<account>/<id>/, with <id>.meta.json naming the marketplace). A kit plugin counts only from
+    the marketplace `skill-kit`, so a same-named plugin from elsewhere is not taken for ours; one without a
+    readable meta file is of unknown origin. None when no account folder or more than one exists: then this
+    terminal syncs no account plugins, or it is unclear which account is meant."""
+    accounts = [p for p in sorted((plugins / "synced").glob("*")) if p.is_dir() and not p.name.startswith(".")]
     if len(accounts) != 1:
         return None
-    found = {}
+    found, unknown = {}, set()
     for manifest in sorted(accounts[0].glob("*/.claude-plugin/plugin.json")):
         folder = manifest.parent.parent
         try:
             name = json.loads(manifest.read_text()).get("name")
         except (OSError, ValueError, AttributeError):
             continue
+        if not isinstance(name, str) or not name:
+            continue
         try:
             meta = json.loads((folder.parent / f"{folder.name}.meta.json").read_text())
+            origin = meta.get("marketplace_name") if isinstance(meta, dict) else None
         except (OSError, ValueError):
-            meta = {}
-        from_kit = isinstance(meta, dict) and meta.get("marketplace_name") == ACCOUNT_MARKETPLACE
-        if name and (name not in KIT_PLUGINS or from_kit):
+            origin = None
+        if name in KIT_PLUGINS and origin is None:
+            unknown.add(name)
+        elif name not in KIT_PLUGINS or origin == ACCOUNT_MARKETPLACE:
             found[name] = folder
-    return found
+    return found, unknown
 
 
 def same_skill_file(rel: str, ours: bytes, theirs: bytes) -> bool:
@@ -311,7 +316,7 @@ def same_skill_file(rel: str, ours: bytes, theirs: bytes) -> bool:
     endings made the same."""
     if not rel.endswith("SKILL.md"):
         return ours.replace(b"\r\n", b"\n") == theirs.replace(b"\r\n", b"\n")
-    a, b = (split_frontmatter(x.decode("utf-8", errors="replace")) for x in (ours, theirs))
+    a, b = (split_frontmatter(x.replace(b"\r\n", b"\n").decode("utf-8", errors="replace")) for x in (ours, theirs))
     body = lambda t: [line.rstrip() for line in t.strip().splitlines()]
     return a[0] == b[0] and body(a[1]) == body(b[1])
 
@@ -356,13 +361,19 @@ def status_lines(fetch: bool, plugins: Path, skills: Path, synced: Path) -> tupl
             code = max(code, 1)
         else:
             lines.append(f"{where}: current with origin/main")
-    from_account, own = account_plugins(plugins), installed_plugins(plugins)
+    synced_here, own = account_plugins(plugins), installed_plugins(plugins)
+    from_account, unknown = synced_here if synced_here is not None else (None, set())
     if from_account is None:
         lines.append(f"account plugins: none synced to this machine, or more than one account folder under "
                      f"{plugins / 'synced'}; this terminal must be signed in with the claude.ai account (not a "
                      "token) on a current Claude Code, then start a new session")
         code = max(code, 2)
     for name in KIT_PLUGINS if from_account is not None else ():
+        if name in unknown:
+            lines.append(f"plugin {name}: a synced copy is here, but its meta file does not say which marketplace "
+                         "it came from, so it cannot be compared")
+            code = max(code, 2)
+            continue
         if name not in from_account:
             lines.append(f"plugin {name}: not synced from the account to this machine; fix: {ON_CLAUDE_AI}, install "
                          f"{name}; it arrives with the next new session")
@@ -400,6 +411,8 @@ def status_lines(fetch: bool, plugins: Path, skills: Path, synced: Path) -> tupl
         "impeccable": (skills / "impeccable" / "SKILL.md").is_file() or any(k.startswith("impeccable@") for k in own),
         "humanizer": "humanizer" in (from_account or {}) or any(k.startswith("humanizer@") for k in own),
     }
+    if from_account is None and not present["humanizer"]:
+        del present["humanizer"]                  # an account plugin: unknown without the account's sync
     missing = [f"{n} ({BUILD_SKILLS[n]})" for n, ok in present.items() if not ok]
     if missing:
         lines.append(f"build skills: missing {'; '.join(missing)}. A build goes on without them: /build writes the "

@@ -195,6 +195,10 @@ def test_status_names_a_plugin_the_account_did_not_sync(tmp_path):
     text, code = status(tmp_path, synced=("sekond-code",))
     assert code == 1 and "plugin sekond: not synced from the account to this machine" in text
     assert "Customize, Plugins, marketplace skill-kit, install sekond" in text
+    text, code = status(tmp_path / "own", synced=("sekond",), own={"sekond-code@sekond-skills": "0.7.10"})
+    assert code == 1 and "plugin sekond-code: not synced from the account" in text
+    assert "this terminal's own copy (sekond-code@sekond-skills) stays until the account's has arrived" in text
+    assert "claude plugin uninstall" not in text, "the only copy on the machine must not be removed"
 
 
 def test_status_names_a_synced_copy_that_differs_and_how_to_update(tmp_path):
@@ -225,6 +229,8 @@ def test_status_names_a_plugin_this_terminal_also_installed(tmp_path):
     text, code = status(tmp_path, own={"sekond-code@sekond-skills": "0.7.10"})
     assert code == 1 and "plugin sekond-code: also installed by this terminal (sekond-code@sekond-skills)" in text
     assert "takes precedence" in text and "claude plugin uninstall sekond-code@sekond-skills" in text
+    text, _ = status(tmp_path / "two", own={"sekond-code@sekond-skills": "1", "sekond-code@other": "1"})
+    assert "claude plugin uninstall sekond-code@other && claude plugin uninstall sekond-code@sekond-skills" in text
 
 
 def test_status_cannot_tell_without_one_account_folder(tmp_path):
@@ -254,7 +260,8 @@ def test_a_synced_kit_plugin_without_a_meta_file_cannot_be_told(tmp_path):
     assert code == 2 and any(l.startswith("plugin sekond: a synced copy is here, but its meta file") for l in lines)
     (pl / "installed_plugins.json").write_text(json.dumps({"plugins": {"sekond@sekond-skills": [{"scope": "user"}]}}))
     lines, _ = kit.status_lines(False, pl, sk, sy)
-    assert any("plugin sekond: also installed by this terminal" in l for l in lines), "the uninstall advice stays"
+    assert any("this terminal's own copy (sekond@sekond-skills) stays" in l for l in lines)
+    assert not any("claude plugin uninstall" in l for l in lines), "no uninstall while the account's copy is unsure"
 
 
 def test_a_same_named_plugin_from_another_marketplace_is_not_ours(tmp_path):

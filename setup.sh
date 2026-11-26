@@ -59,7 +59,7 @@ say "4/7 The account delivers the plugins: no terminal install"
 # account's updates would never arrive here: it goes.
 if ! claude plugin list 2>/dev/null | grep -q "sekond-code@sekond-skills"; then
   ok "no terminal-installed copy of sekond-code"
-elif grep -qs '"name": *"sekond-code"' "$HOME"/.claude/plugins/synced/*/*/.claude-plugin/plugin.json; then
+elif grep -qsE '"name"[[:space:]]*:[[:space:]]*"sekond-code"' "$HOME"/.claude/plugins/synced/*/*/.claude-plugin/plugin.json; then
   run "claude plugin uninstall sekond-code@sekond-skills"
 else
   warn "the account has not synced sekond-code to this machine, so the terminal-installed copy stays (sign in with the claude.ai account, start a session, run setup.sh again)"

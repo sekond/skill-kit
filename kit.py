@@ -370,21 +370,22 @@ def status_lines(fetch: bool, plugins: Path, skills: Path, synced: Path) -> tupl
         code = max(code, 2)
     for name in KIT_PLUGINS if from_account is not None else ():
         twice = sorted(k for k in own if k.split("@")[0] == name)
-        if twice:
-            lines.append(f"plugin {name}: also installed by this terminal ({', '.join(twice)}), which takes "
-                         "precedence: the account's copy is not loaded here and its updates do not arrive; "
-                         f"fix: claude plugin uninstall {twice[0]}")
-            code = max(code, 1)
+        keep = f"; this terminal's own copy ({', '.join(twice)}) stays until the account's has arrived" if twice else ""
         if name in unknown:
             lines.append(f"plugin {name}: a synced copy is here, but its meta file does not say which marketplace "
-                         "it came from, so it cannot be compared")
+                         f"it came from, so it cannot be compared{keep}")
             code = max(code, 2)
             continue
         if name not in from_account:
             lines.append(f"plugin {name}: not synced from the account to this machine; fix: {ON_CLAUDE_AI}, install "
-                         f"{name}; it arrives with the next new session")
+                         f"{name}; it arrives with the next new session{keep}")
             code = max(code, 1)
             continue
+        if twice:                                 # only now: the account's copy is here to take over
+            lines.append(f"plugin {name}: also installed by this terminal ({', '.join(twice)}), which takes "
+                         "precedence: the account's copy is not loaded here and its updates do not arrive; "
+                         f"fix: {' && '.join('claude plugin uninstall ' + k for k in twice)}")
+            code = max(code, 1)
         diff = differs_from(ref, name, from_account[name])
         if diff is None:
             lines.append(f"plugin {name}: synced from the account, but {ref} could not be read to compare")

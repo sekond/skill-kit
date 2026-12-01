@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.11.3 — 2026-12-01
+
+- `LICENSE`: the kit is MIT-licensed (copyright Sebastian Knödel).
+- `NOTICE`: lists the third-party skills with source, licence and copyright: coreyhaines31/marketingskills
+  (`ai-seo`, `content-strategy`, `offers`, `pricing`, `seo-audit`, `prospecting`, `copywriting`), Profound's
+  skills-marketing-library (part of `copywriting`), mattpocock/skills (`grill-me`), vercel-labs/skills
+  (`find-skills`), vercel-labs/agent-skills (`web-design-guidelines`), Leonxlnx/taste-skill (`minimalist-ui`),
+  all MIT, and anthropics/skills (`frontend-design`, Apache-2.0, with its `LICENSE.txt`).
+- README: a License section that links both.
+
 ## 0.11.2 — 2026-11-26
 
 Follow-ups from the reviews of #33 and #30 (#34, #31).

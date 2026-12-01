@@ -77,3 +77,8 @@ Several account folders under `~/.claude/plugins/synced/` (a leftover of an earl
 A new terminal needs `bash setup.sh` once (it removes a terminal-installed copy when the account's copy has
 arrived, and ends with `kit.py status`).
 `docs/RUNBOOK.md` and `docs/MIGRATION.md` describe the upload path from before 0.11.0 and are kept as history.
+
+## License
+
+MIT, see [LICENSE](LICENSE). Skills adapted from other collections keep their own licences; [NOTICE](NOTICE)
+lists each one with its source, licence and copyright holder.

@@ -1,0 +1,85 @@
+skill-kit
+Copyright (c) 2026 Sebastian Knödel
+
+Everything in this repository is licensed under the MIT License (see LICENSE),
+except the third-party material listed below. Those files keep their original
+licences. Each one names its source in a comment at the top of its SKILL.md.
+
+Third-party material
+====================
+
+plugins/sekond/skills/ai-seo
+plugins/sekond/skills/content-strategy
+plugins/sekond/skills/offers
+plugins/sekond/skills/pricing
+plugins/sekond/skills/seo-audit
+plugins/sekond/skills/prospecting (including references/)
+plugins/sekond/skills/copywriting (base skill and references/)
+    Source:    https://github.com/coreyhaines31/marketingskills
+    Licence:   MIT
+    Copyright (c) 2025 Corey Haines
+    Changes:   core skill only, upstream references/ trimmed where noted;
+               copywriting reworked (see below)
+
+plugins/sekond/skills/copywriting (diagnosis, three-question gate,
+decompose-and-lock)
+    Source:    https://github.com/retieedra-profound/skills-marketing-library
+               (improved-copywriting)
+    Licence:   MIT
+    Copyright (c) 2026 Profound
+    Changes:   adapted and rewritten
+
+plugins/sekond/skills/grill-me
+    Source:    https://github.com/mattpocock/skills
+               (skills/productivity/grilling and grill-me)
+    Licence:   MIT
+    Copyright (c) 2026 Matt Pocock
+    Changes:   the two upstream skills merged into one
+
+plugins/sekond/skills/find-skills
+    Source:    https://github.com/vercel-labs/skills (skills/find-skills)
+    Licence:   MIT
+    Copyright (c) 2026 Vercel, Inc.
+    Changes:   none
+
+plugins/sekond/skills/web-design-guidelines
+    Source:    https://github.com/vercel-labs/agent-skills
+               (skills/web-design-guidelines, version 1.0.0)
+    Licence:   MIT (as stated in the upstream README)
+    Copyright (c) Vercel, Inc.
+
+plugins/sekond/skills/minimalist-ui
+    Source:    https://github.com/Leonxlnx/taste-skill (minimalist-skill;
+               now kept in Leonxlnx/taste-skill-classics)
+    Licence:   MIT
+    Copyright (c) 2026 Leonxlnx
+
+plugins/sekond/skills/frontend-design
+    Source:    https://github.com/anthropics/skills (skills/frontend-design,
+               commit e4bb5d960d87126ff3b3a8af1a104b7db67560ba)
+    Licence:   Apache License 2.0, full text in
+               plugins/sekond/skills/frontend-design/LICENSE.txt
+    Changes:   the skill name in the frontmatter was quoted; nothing else
+
+
+MIT License text (applies to every MIT entry above, each under its own
+copyright line)
+===========================================================================
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

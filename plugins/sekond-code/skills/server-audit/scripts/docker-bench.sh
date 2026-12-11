@@ -28,5 +28,6 @@ docker run --rm --net host --pid host --userns host --cap-add audit_control \
   -e DOCKER_CONTENT_TRUST="${DOCKER_CONTENT_TRUST:-0}" "${mounts[@]}" \
   --label server-audit=docker-bench "$IMG" -b 2>&1 | sed 's/\x1b\[[0-9;]*m//g' > "$out/docker-bench.txt"
 
-grep -E '^\[(WARN|PASS|INFO|NOTE)\]' "$out/docker-bench.txt" | awk '{print $1}' | sort | uniq -c
-grep -E '^Section C|^Score' "$out/docker-bench.txt" | tail -3
+grep -E '^\[(WARN|PASS|NOTE)\] [0-9]' "$out/docker-bench.txt" | awk '{print $1}' | sort | uniq -c
+echo "checks with warnings (affected containers in docker-bench.txt):"
+grep -E '^\[WARN\] [0-9]+\.[0-9]+ ' "$out/docker-bench.txt" | sed -E 's/^\[WARN\] ([0-9.]+) +- (.{0,80}).*/  \1 \2/' | sort -uV

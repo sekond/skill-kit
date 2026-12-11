@@ -37,7 +37,7 @@ Reach: the same channel; they only do something in Claude Code.
 | `fact-check` | Systematic claim-by-claim verification for any content before it ships. Modeled on professional fact-checking desks (The New Yorker, ProPublica, IFCN standards) | 30 | 1 |
 | `local-merge` | Use when a PR's GitHub Actions checks were refused (failed in seconds with no steps, billing or spending-limit annotation) and the PR still needs its checks, a | 98 | 1 |
 | `new-app` | Start a new application from one sentence — create the sekond/<name> repo with ship-kit, give it a Remote Control session, then hand over to the repo's /build f | 90 | 1 |
-| `server-audit` | Read-only security audit of the Ubuntu Docker homeserver. Claude checks what is reachable (listeners, published ports, Tailscale Serve/Funnel), container risk ( | 95 | 5 |
+| `server-audit` | Read-only security audit of the Ubuntu Docker homeserver. Claude checks what is reachable (listeners, published ports, Tailscale Serve/Funnel), container risk ( | 100 | 5 |
 | `wattlas-linkedin-draft` | Produce the next scheduled Wattlas LinkedIn post, in advance, as a copy-paste-ready block. Runs the fixed three-pass pipeline: marketing-skills:social to draft, | 30 | 1 |
 
 ## Skills and plugins the kit does not own

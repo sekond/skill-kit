@@ -49,6 +49,8 @@ docker ps --format '{{.Names}}\t{{.Ports}}' > exposure-docker-ports.tsv 2>&1
       else pinned = "tag"
       sock = ($8 ~ /docker\.sock/) ? "YES" : "-";
       nnp = ($10 ~ /no-new-privileges/) ? "yes" : "-";
+      if ($10 ~ /seccomp[=:]unconfined/) nnp = nnp ",SECCOMP-OFF";
+      if ($10 ~ /apparmor[=:]unconfined/) nnp = nnp ",APPARMOR-OFF";
       user = ($6 == "") ? "root(default)" : $6;
       sub(/^\//, "", $1);
       print $1, img, pinned, $3, $4, ($5==""?"-":$5), user, ($7==""?"-":$7), sock, $9, nnp }'

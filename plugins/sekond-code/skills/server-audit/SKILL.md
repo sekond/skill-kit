@@ -75,9 +75,14 @@ Rank each finding **High / Medium / Low / Info**. Judge against this host, not a
   matter when combined with a High CVE count.
 - Trivy: CRITICAL with a fix in an exposed service is High; otherwise group by image and say "pull + up -d"
   when a newer image is published.
-- docker-bench `[WARN]`s: keep the ones that apply to a single-owner homeserver (user namespaces,
-  live-restore, no-new-privileges, logging limits). Do not repeat CIS items that only matter in multi-tenant
-  clusters; count them once.
+- docker-bench `[WARN]`s: keep the ones that apply to a single-owner homeserver (`live-restore`, seccomp or
+  AppArmor off, host network, root in an exposed container). Accept the multi-tenant items (user namespaces,
+  authz plugin, remote logging, content trust, SELinux, resource limits, read-only rootfs) as one Info line.
+  Never suggest `no-new-privileges` daemon-wide: it breaks s6-based images (linuxserver.io). Its "Score" is
+  PASS minus WARN and means nothing here.
+- A browser container (`chromium`, `SECCOMP-OFF` in `containers.tsv`) that visits external sites is judged
+  by its browser CVEs, not by its exposure: malicious web content is the attack path.
+- A failed Trivy scan (`scan-failed`) is Info with its `.err` reason, never a pass.
 - Lynis: report the hardening index and its warnings; summarise suggestions by theme, not one by one.
 - Build isolation: any `MISSING` line is High, since autonomous builds rely on it.
 

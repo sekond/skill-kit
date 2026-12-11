@@ -92,20 +92,26 @@ docker ps --format '{{.Names}}\t{{.Ports}}' > exposure-docker-ports.tsv 2>&1
 } > access.txt
 
 # 5. Secrets hygiene (locations only) ---------------------------------------------------
+# Scope: $SERVER_DIR plus the folder of every running compose project that lives elsewhere.
+mapfile -t secret_dirs < <({ echo "$SERVER_DIR"
+  docker ps --format '{{.Label "com.docker.compose.project.working_dir"}}' 2>/dev/null; } |
+  awk -v s="$SERVER_DIR" 'NF && ($0 == s || index($0, s "/") != 1)' | sort -u)
+SECRET_RE='(AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{30,}|sk-[A-Za-z0-9_-]{20,}|xox[abp]-|(PASSWORD|SECRET|TOKEN|API_KEY)[A-Z_]*\s*[:=]\s*["'"'"']?[^"'"'"'$ {<]{8,})'
 {
-  echo ".env files under $SERVER_DIR (mode should be 600):"
-  find "$SERVER_DIR" -maxdepth 3 -name '.env' -printf '  %m %p\n' 2>/dev/null | sort
+  echo "scope: ${secret_dirs[*]}"
   echo
-  echo "other files under $SERVER_DIR readable by everyone and named like a secret:"
-  find "$SERVER_DIR" -maxdepth 3 -type f -perm -o+r \( -iname '*secret*' -o -iname '*token*' -o -iname '*.key' -o -iname '*.pem' -o -iname '*password*' \) \
-    -not -path '*/node_modules/*' -printf '  %m %p\n' 2>/dev/null
+  echo ".env files (mode should be 600):"
+  find "${secret_dirs[@]}" -maxdepth 3 -name '.env' -printf '  %m %p\n' 2>/dev/null | sort -u
   echo
-  echo "tracked files in $SERVER_DIR that look like they hold a secret (file:line, value hidden):"
-  if git -C "$SERVER_DIR" rev-parse >/dev/null 2>&1; then
-    git -C "$SERVER_DIR" grep -nIE '(AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{30,}|sk-[A-Za-z0-9_-]{20,}|xox[abp]-|(PASSWORD|SECRET|TOKEN|API_KEY)[A-Z_]*\s*[:=]\s*["'"'"']?[^"'"'"'$ {<]{8,})' \
-      -- . ':!*.example' ':!*.md' 2>/dev/null |
-      grep -vE 'getenv|environ|\$\(|\$\{|<[A-Za-z_]+>|changeme|example' | cut -d: -f1,2 | sed 's/^/  /'
-  fi
+  echo "files readable by everyone and named like a secret:"
+  find "${secret_dirs[@]}" -maxdepth 3 -type f -perm -o+r \( -iname '*secret*' -o -iname '*token*' -o -iname '*.key' -o -iname '*.pem' -o -iname '*password*' \) \
+    -not -path '*/node_modules/*' -printf '  %m %p\n' 2>/dev/null | sort -u
+  echo
+  echo "tracked files that look like they hold a secret (file:line, value hidden):"
+  for top in $(for d in "${secret_dirs[@]}"; do git -C "$d" rev-parse --show-toplevel 2>/dev/null; done | sort -u); do
+    git -C "$top" grep -nIE "$SECRET_RE" -- . ':!*.example' ':!*.md' 2>/dev/null |
+      grep -vE 'getenv|environ|\$\(|\$\{|<[A-Za-z_]+>|changeme|example' | cut -d: -f1,2 | sed "s#^#  $top/#"
+  done
 } > secrets.txt
 
 # 6. Build isolation ---------------------------------------------------------------

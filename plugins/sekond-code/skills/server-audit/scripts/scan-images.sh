@@ -15,7 +15,8 @@ summary="$out/trivy-summary.tsv"
 printf 'image\tcritical\thigh\n' > "$summary"
 for img in $(docker ps --format '{{.Image}}' | sort -u); do
   safe=$(tr '/:@' '___' <<<"$img")
-  docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro -v "$HOME/.cache/trivy:/root/.cache/trivy" \
+  # The socket gives Trivy the full Docker API (":ro" would not limit that); this is why the image is pinned.
+  docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$HOME/.cache/trivy:/root/.cache/trivy" \
     "$TRIVY" image --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
     --format json "$img" > "$out/trivy/$safe.json" 2> "$out/trivy/$safe.err"
   python3 -I - "$img" "$out/trivy/$safe.json" >> "$summary" <<'PY'

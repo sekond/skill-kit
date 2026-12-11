@@ -16,11 +16,16 @@ if ! docker image inspect "$IMG" >/dev/null 2>&1; then
     echo "docker-bench: build failed"; exit 1; }
 fi
 
+# --mount (unlike -v) fails on a missing source instead of creating it as a root-owned directory on the host.
+mounts=()
+for p in /etc /lib/systemd/system /usr/lib/systemd /var/lib /usr/bin/containerd /usr/bin/runc /usr/sbin/runc; do
+  [[ -e $p ]] && mounts+=(--mount "type=bind,source=$p,target=$p,readonly")
+done
+# The socket mount is not read-only in any useful sense: whoever holds it has the full Docker API.
+mounts+=(--mount type=bind,source=/var/run/docker.sock,target=/var/run/docker.sock)
+
 docker run --rm --net host --pid host --userns host --cap-add audit_control \
-  -e DOCKER_CONTENT_TRUST="${DOCKER_CONTENT_TRUST:-0}" \
-  -v /etc:/etc:ro -v /lib/systemd/system:/lib/systemd/system:ro -v /usr/bin/containerd:/usr/bin/containerd:ro \
-  -v /usr/bin/runc:/usr/bin/runc:ro -v /usr/lib/systemd:/usr/lib/systemd:ro -v /var/lib:/var/lib:ro \
-  -v /var/run/docker.sock:/var/run/docker.sock:ro \
+  -e DOCKER_CONTENT_TRUST="${DOCKER_CONTENT_TRUST:-0}" "${mounts[@]}" \
   --label server-audit=docker-bench "$IMG" -b 2>&1 | sed 's/\x1b\[[0-9;]*m//g' > "$out/docker-bench.txt"
 
 grep -E '^\[(WARN|PASS|INFO|NOTE)\]' "$out/docker-bench.txt" | awk '{print $1}' | sort | uniq -c

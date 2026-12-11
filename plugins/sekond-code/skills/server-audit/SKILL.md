@@ -1,8 +1,8 @@
 ---
 name: server-audit
-description: Read-only security audit of the Ubuntu Docker homeserver. Checks what is reachable (listeners, published ports, Tailscale Serve/Funnel), container risk (privileged, host network, docker.sock, floating tags), image CVEs with Trivy, the CIS Docker Benchmark, host updates and reboots, accounts and SSH, secret hygiene and build-unit isolation, plus a Lynis scan the owner runs with sudo. Writes a dated report in ~/audits compared with the last one. Use when asked to audit, security-check or harden the server, or to see what is exposed.
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
-argument-hint: "[quick]  (quick = skip Trivy and docker-bench)"
+description: Read-only security audit of the Ubuntu Docker homeserver. Claude checks what is reachable (listeners, published ports, Tailscale Serve/Funnel), container risk (privileged, host network, docker.sock, floating tags), host updates and reboots, accounts and SSH, secret hygiene and build-unit isolation; the owner runs Lynis, the Trivy image scan and the CIS Docker Benchmark, which need sudo or the docker socket. Writes a dated report in ~/audits compared with the last one. Use when asked to audit, security-check or harden the server, or to see what is exposed.
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/collect.sh *)
+argument-hint: "[quick]  (quick = owner skips Trivy and docker-bench)"
 ---
 
 <!-- Docker-benchmark and Trivy steps follow the approach of
@@ -46,7 +46,7 @@ in when they arrive. With `quick`, give only the first line.
 
 ```
 sudo bash <skill dir>/scripts/root-checks.sh <D>     # Lynis, ufw status, sshd -T, sudoers, daemon.json
-bash <skill dir>/scripts/scan-images.sh <D>           # Trivy, pinned by digest; gets the docker socket read-only
+bash <skill dir>/scripts/scan-images.sh <D>           # Trivy, pinned by digest; gets the docker socket (full API)
 bash <skill dir>/scripts/docker-bench.sh <D>          # CIS Docker Benchmark, built from a pinned upstream tag
 ```
 

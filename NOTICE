@@ -61,6 +61,16 @@ plugins/sekond/skills/frontend-design
                plugins/sekond/skills/frontend-design/LICENSE.txt
     Changes:   the skill name in the frontmatter was quoted; nothing else
 
+plugins/sekond-code/skills/server-audit (approach only, no text copied)
+    Credit:    the Docker-benchmark and Trivy steps follow the approach of
+               https://github.com/mukul975/Anthropic-Cybersecurity-Skills
+               (performing-docker-bench-security-assessment,
+               scanning-docker-images-with-trivy), Apache License 2.0.
+               The skill itself is original and MIT like the rest of the kit.
+    Runs:      docker/docker-bench-security v1.6.1 (Apache-2.0) and
+               aquasec/trivy 0.76.2 (Apache-2.0) as containers; neither is
+               vendored here.
+
 
 MIT License text (applies to every MIT entry above, each under its own
 copyright line)

@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# server-audit: CIS Docker Benchmark via docker/docker-bench-security (audit only, changes nothing).
+# Usage: docker-bench.sh <outdir>
+# The Docker Hub image is from 2019, so the image is built from the upstream repo at a pinned release tag.
+# The container needs host namespaces and read-only views of /etc, /var/lib and the docker socket to inspect the
+# daemon: that is root-equivalent, which is why the source is pinned. Never run the repo's remediation advice blindly.
+set -uo pipefail
+
+out=${1:?usage: docker-bench.sh <outdir>}
+mkdir -p "$out"
+TAG=v1.6.1   # 2023-12-20, latest release; CIS Docker Benchmark 1.6.0
+IMG=server-audit/docker-bench:$TAG
+
+if ! docker image inspect "$IMG" >/dev/null 2>&1; then
+  docker build -q -t "$IMG" "https://github.com/docker/docker-bench-security.git#$TAG" >/dev/null || {
+    echo "docker-bench: build failed"; exit 1; }
+fi
+
+docker run --rm --net host --pid host --userns host --cap-add audit_control \
+  -e DOCKER_CONTENT_TRUST="${DOCKER_CONTENT_TRUST:-0}" \
+  -v /etc:/etc:ro -v /lib/systemd/system:/lib/systemd/system:ro -v /usr/bin/containerd:/usr/bin/containerd:ro \
+  -v /usr/bin/runc:/usr/bin/runc:ro -v /usr/lib/systemd:/usr/lib/systemd:ro -v /var/lib:/var/lib:ro \
+  -v /var/run/docker.sock:/var/run/docker.sock:ro \
+  --label server-audit=docker-bench "$IMG" -b 2>&1 | sed 's/\x1b\[[0-9;]*m//g' > "$out/docker-bench.txt"
+
+grep -E '^\[(WARN|PASS|INFO|NOTE)\]' "$out/docker-bench.txt" | awk '{print $1}' | sort | uniq -c
+grep -E '^Section C|^Score' "$out/docker-bench.txt" | tail -3

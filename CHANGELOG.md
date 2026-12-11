@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.0 — 2026-12-11
+
+- New `sekond-code:server-audit`: a read-only security audit of the homeserver. Bundled scripts collect
+  exposure (listeners by scope, published ports, Tailscale Serve/Funnel including sidecar nodes), container
+  risk, host updates, accounts/SSH, secret hygiene (locations only) and build-unit isolation. The owner runs
+  the Lynis/ufw/sshd root checks, the Trivy image scan (0.76.2, pinned by digest) and the CIS Docker Benchmark
+  (docker-bench-security v1.6.1, built from the tag) because they need sudo or the docker socket. Reports go
+  to `~/audits/<date>-server-audit.md`, compared with the previous one. No public skill covered this host
+  (researched on skills.sh 2026-12-11); the Docker steps credit mukul975/Anthropic-Cybersecurity-Skills in
+  `NOTICE`.
+
 ## 0.11.3 — 2026-12-01
 
 - `LICENSE`: the kit is MIT-licensed (copyright Sebastian Knödel).

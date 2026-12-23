@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.5 — 2026-12-23
+
+- Require the root-managed serial service running as the logged-in owner. Reject older launch checks and fallback commands.
+- Read `.build/current-run.json` in the owner's checkout. Follow only the owner's serial system units, replay journal history after upgrades and flag coverage gaps in chat.
+
 ## 0.12.4 — 2026-12-23
 
 - Require the dedicated ship-kit isolation check before unattended launch and host readiness. Read current run evidence from a read-only service export for isolated builds.

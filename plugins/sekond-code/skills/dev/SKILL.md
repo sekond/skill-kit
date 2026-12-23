@@ -218,9 +218,10 @@ python3 -B "${CLAUDE_SKILL_DIR}/route.py" --check-launch
 ```
 
 This calls `python3 scripts/build_isolation.py check`. Stop on a missing,
-incompatible, timed-out or failed check. Report the reason and wait for the
-operator to provision the dedicated service. Never fall back to running the
-loop directly, a user unit or the owner's account. Only /build starts the run.
+incompatible, timed-out or failed check. Report the reason. Only /build
+may start the root-managed `claude-build-serial@<repo>.service` as the logged-in
+owner in this checkout. Use the existing login. Never run the loop directly,
+use a user unit or sudo, create another account or request a second login.
 
 ## 3. Report
 

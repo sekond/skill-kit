@@ -22,25 +22,19 @@ def unique_fields(pairs):
 
 
 def latest_invocation(name):
-    """Transient services disappear after --collect. Also check the last journal entry."""
-    entries = []
-    installed = f"claude-build-serial@{name}.service"
-    fallback = f"claude-build-serial-{name}.service"
-    for scope, unit in [((), installed), (("--user",), fallback), (("--user",), installed)]:
-        state = read("systemctl", *scope, "show", unit, "--property=ActiveState", "--value")
-        if state != "inactive":
-            raise ValueError("Unit running, failed or unknown")
-        line = read("journalctl", *scope, "-u", unit, "--no-pager", "-n", "1", "--output=json")
-        if line:
-            row = json.loads(line)
-            # Manager messages identify the subject separately from the logging process.
-            identity = row.get("USER_INVOCATION_ID") or row.get("INVOCATION_ID") or row.get("_SYSTEMD_INVOCATION_ID")
-            entries.append((int(row["__REALTIME_TIMESTAMP"]), identity))
-    latest = max(t for t, _ in entries)
-    candidates = [identity for t, identity in entries if t == latest]
-    if len(candidates) != 1:
-        raise ValueError("Ambiguous unit history")
-    return candidates[0]
+    """Require the last journal entry of the installed system unit."""
+    unit = f"claude-build-serial@{name}.service"
+    if read("systemctl", "show", unit, "--property=ActiveState", "--value") != "inactive":
+        raise ValueError("Unit running, failed or unknown")
+    journal = subprocess.run(["journalctl", "-u", unit, "--no-pager", "-n", "1", "--output=json"],
+                             text=True, encoding="utf-8", timeout=45, capture_output=True, check=True)
+    if journal.stderr.strip():
+        raise ValueError("Incomplete journal coverage")
+    row = json.loads(journal.stdout, object_pairs_hook=unique_fields)
+    # Manager messages identify the subject separately from the logging process.
+    if row.get("_SYSTEMD_USER_UNIT") or row.get("USER_INVOCATION_ID"):
+        raise ValueError("Unexpected user unit")
+    return row.get("INVOCATION_ID") or row.get("_SYSTEMD_INVOCATION_ID")
 
 
 def summary(run):
@@ -75,11 +69,9 @@ def summary(run):
     return result
 
 
-def report(root, milestone=None, status_export=None):
+def report(root, milestone=None):
     try:
-        record = root / ".build/current-run.json" if status_export is None else status_export
-        if status_export is not None and not record.is_absolute():
-            raise ValueError("Expected an absolute operator export path")
+        record = root / ".build/current-run.json"
         run = json.loads(record.read_text(encoding="utf-8"), object_pairs_hook=unique_fields)
         if (not re.fullmatch(r"[a-zA-Z0-9_.-]+", root.name) or run["repo"] != f"sekond/{root.name}"
                 or not IDENTITY.fullmatch(run["run_id"]) or not IDENTITY.fullmatch(run["invocation_id"])
@@ -101,6 +93,5 @@ def report(root, milestone=None, status_export=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--milestone")
-    parser.add_argument("--status-export", type=Path, help="Read-only current-run.json supplied by the operator")
     args = parser.parse_args()
-    print(report(Path.cwd(), args.milestone, args.status_export))
+    print(report(Path.cwd(), args.milestone))

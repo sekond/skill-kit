@@ -1,5 +1,6 @@
 """Apply the risk decision first, then let the installed issue screen veto shortcuts."""
 import argparse
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -44,8 +45,12 @@ def route(args):
         if not isolation.is_file() or not isolation.stat().st_size:
             raise ValueError("Missing isolation check. Unattended launch refused")
         serial = Path("scripts/build_serial.py").read_text(encoding="utf-8")
-        if ("build_isolation.py check && systemctl start claude-build-serial@" not in build
-                or "systemd-run" in build or "python3 scripts/build_serial.py" in build
+        prepare = "python3 scripts/build_isolation.py prepare '<exact milestone title>' &&"
+        command = "python3 scripts/build_isolation.py check && systemctl start claude-build-serial@<repo>"
+        starts = [line for line in build.splitlines() if re.search(r"\bsystemctl\s+(?:--\S+\s+)*(?:re)?start\b", line)]
+        if ("OWNER_SERVICE_VERSION = 1" not in isolation.read_text(encoding="utf-8").splitlines()
+                or starts != [command] or prepare + "\n" + command not in build
+                or "systemd-run" in build or re.search(r"\bpython3?\s+(?:-\S+\s+)*scripts/build_serial\.py\b", build)
                 or "isolation.require_service()" not in serial.partition("sys.exit(run(")[0]
                 or "sys.exit(run(" not in serial):
             raise ValueError("Incompatible launcher or runtime. Update the whole kit before launch")
@@ -68,7 +73,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check-render", action="store_true", help="Validate preparation without routing work")
-    mode.add_argument("--check-launch", action="store_true", help="Require the isolated service before unattended launch")
+    mode.add_argument("--check-launch", action="store_true", help="Require the owner-run system service before unattended launch")
     parser.add_argument("--change", default="")
     parser.add_argument("--area", default="")
     parser.add_argument("--risk", default="unknown")

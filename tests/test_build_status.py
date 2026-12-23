@@ -1,4 +1,4 @@
-"""Offline snapshots of both systemd scopes, a run record and the tracking API."""
+"""Offline snapshots of the owner-run system service, a run record and the tracking API."""
 import json
 from pathlib import Path
 import subprocess
@@ -21,18 +21,19 @@ def snapshot(tmp_path, monkeypatch):
     record.parent.mkdir()
     current = dict(repo="sekond/App", run_id=RUN, invocation_id=UNIT, milestone="Atlas", tracking=8)
     journal = dict(__REALTIME_TIMESTAMP="100", INVOCATION_ID=UNIT)
-    state = dict(record=record, current=current, system=journal, user=None, active="inactive",
+    state = dict(record=record, current=current, system=journal, active="inactive",
                  issue=dict(title="Build: Atlas", number=8, url=URL, comments=3),
                  pages=[[dict(id=1, issue_url=URL, body=SUMMARY.replace(RUN, "0" * 32))],
                         [dict(id=2, issue_url=URL, body=SUMMARY), dict(id=3, issue_url=URL, body="Thanks!")]])
     record.write_text(json.dumps(current))
 
     def read(cmd, **kwargs):
+        if cmd[0] in ("systemctl", "journalctl"):
+            assert "--user" not in cmd and "claude-build-serial@App.service" in cmd
         if cmd[0] == "systemctl" and "show" in cmd:
             return state["active"] + "\n"
         if cmd[0] == "journalctl" and "-u" in cmd:
-            unit = cmd[cmd.index("-u") + 1]
-            row = state["system"] if "--user" not in cmd else (state["user"] if "@" not in unit else None)
+            row = state["system"]
             return json.dumps(row) if row else ""
         if cmd[:4] == ("gh", "api", "--hostname", "github.com"):
             if cmd[4:] == ("repos/sekond/App/issues/8",):
@@ -43,7 +44,12 @@ def snapshot(tmp_path, monkeypatch):
                 return json.dumps(state["pages"])
         raise AssertionError(f"Unexpected operation: {cmd}")
 
+    def run(cmd, **kwargs):
+        assert cmd[0] == "journalctl"
+        return subprocess.CompletedProcess(cmd, 0, read(cmd), state.get("journal_warning", ""))
+
     monkeypatch.setattr(subprocess, "check_output", read)
+    monkeypatch.setattr(subprocess, "run", run)
     return state
 
 
@@ -59,16 +65,14 @@ def test_paged_current_summary_with_later_unrelated_comment(snapshot):
     assert snapshot["record"].read_bytes() == before
 
 
-def test_isolated_export_never_falls_back_to_owner_clone(snapshot, tmp_path):
-    import build_status
-    root = snapshot["record"].parent.parent
-    export = tmp_path / "export.json"
-    assert "No confirmed result" in build_status.report(root, status_export=export)
-    export.write_bytes(snapshot["record"].read_bytes())
-    snapshot["record"].write_text("stale")
-    assert "2 merged" in build_status.report(root, status_export=export)
-    export.write_text(json.dumps(dict(snapshot["current"], invocation_id="f"*32)))
-    assert "No confirmed result" in build_status.report(root, status_export=export)
+def test_legacy_user_invocation_cannot_confirm_owner_service(snapshot):
+    snapshot["system"] = dict(__REALTIME_TIMESTAMP="100", USER_INVOCATION_ID=UNIT)
+    assert "No confirmed result" in result(snapshot)
+
+
+def test_journal_permission_warning_fails_closed(snapshot):
+    snapshot["journal_warning"] = "insufficient permissions"
+    assert "No confirmed result" in result(snapshot)
 
 
 @pytest.mark.parametrize("change", ["active", "activating", "failed", "deactivating", "unknown"])
@@ -97,7 +101,7 @@ def test_stale_ambiguous_or_interrupted_attempt(snapshot, problem):
     elif problem == "no journal":
         d["system"] = None
     elif problem == "new unit":
-        d["user"] = dict(__REALTIME_TIMESTAMP="101", _SYSTEMD_INVOCATION_ID="c" * 32)
+        d["system"] = dict(__REALTIME_TIMESTAMP="101", _SYSTEMD_INVOCATION_ID="c" * 32)
     elif problem == "other title":
         d["issue"]["title"] = "Build: Other"
     elif problem == "other number":
@@ -134,7 +138,7 @@ def test_conflicting_record_fields_do_not_pick_the_last_id(snapshot):
     assert "No confirmed result" in result(snapshot)
 
 
-def test_transient_service_collected_after_usage_limit(snapshot):
-    snapshot.update(system=None, user=dict(__REALTIME_TIMESTAMP="100", USER_INVOCATION_ID=UNIT))
+def test_system_service_ended_after_usage_limit(snapshot):
+    snapshot.update(system=dict(__REALTIME_TIMESTAMP="100", _SYSTEMD_INVOCATION_ID=UNIT))
     snapshot["pages"][1][0]["body"] = SUMMARY.replace("**2", "**The run ended early at a usage limit:** reset.\n\n**2")
     assert "Ended early" in result(snapshot)

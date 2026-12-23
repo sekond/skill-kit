@@ -159,7 +159,10 @@ wait for the owner's `go`. Only `/build` starts the run, and one milestone is on
 Immediately before unattended launch or restart on the verified integration checkout,
 require `python3 -B "${CLAUDE_SKILL_DIR}/../dev/route.py" --check-launch`.
 This runs `python3 scripts/build_isolation.py check`. Stop on any failure,
-including an absent check or service. Never fall back to an owner or user unit.
+including an absent check or service. Require the root-managed
+`claude-build-serial@<repo>.service` running as the logged-in owner in this
+checkout with the existing login. Never use a user unit, direct execution,
+sudo, a separate account or a second login.
 
 ## 4. First release and production
 

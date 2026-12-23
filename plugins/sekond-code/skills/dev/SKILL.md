@@ -31,8 +31,8 @@ Use the folder's real case from then on (`Wattlas`, not `wattlas`).
 - Neither exists: the request is a new app. Say so in one line and follow the `new-app`
   skill of this plugin with the same arguments by reading `cat "${CLAUDE_SKILL_DIR}/../new-app/SKILL.md"`.
   Screen the request for the risks in step 1 and pass all findings into the first /build.
-  For the new-app render check use `python3 -B "${CLAUDE_SKILL_DIR}/route.py"`
-  with the arguments in step 1. Run the starter check from the new repo with
+  For the new-app render check use `python3 -B "${CLAUDE_SKILL_DIR}/route.py" --check-render`.
+  Run the starter check from the new repo with
   `python3 "${CLAUDE_SKILL_DIR}/../new-app/starter.py"`. Stop here.
 - Only on GitHub: `cd ~/repos && gh repo clone sekond/<repo>`.
 - No first word that names a repo: `ls ~/repos` and pick the one the request is about; if
@@ -102,8 +102,11 @@ python3 -B "${CLAUDE_SKILL_DIR}/route.py" --change '<request>' --area '<paths an
 ```
 
 Stop on any error or missing decision. Use /issue only for an explicit `/issue`
-result on a clean, current integration branch. If preparation is pending, follow
-2b through /build. State the decision and reason. Reassess on any scope change.
+result on a clean, current integration branch. Before filing, confirm the
+project CI jobs in `build.required_checks` apply on every ready PR, alongside
+the separate `ship-kit-issue-link` metadata job. Missing project checks require
+preparation in 2b even for a cosmetic fix. State the decision and reason.
+Reassess on any scope change.
 
 ## 2a. Low risk and small
 
@@ -124,10 +127,13 @@ python3 -c "import yaml; c=yaml.safe_load(open('.ship-kit.yml')); b=c.get('build
 test -f scripts/build_serial.py && echo serial-loop
 ```
 
-Ready means: `.ship-kit.yml` with three to five `area_labels`, a `build:` block with
-`verify_main`, `try_it` and `required_checks` (the CI job names that must pass), `scripts/build_serial.py`
-present and a current kit with the risk and review gates checked in step 1. If anything is missing, prepare the repository first (once per repository); the
-preparation settles the kit too.
+To proceed directly to **Run /build**, require a current kit with the gates
+checked in step 1, `scripts/build_serial.py`, three to five `area_labels`,
+`build.verify_main`, `build.try_it` and at least one required project CI
+job. Otherwise prepare the repository first, before filing any product
+issue or opening a PRD.
+
+### Prepare the repository
 
 The preparation renders the kit (`sync.py`): the loop's configuration and the `/build` skill's values
 take effect only through a render. So it needs a clean kit checkout first, checked here:
@@ -148,8 +154,9 @@ Otherwise stop and report what is missing. Do not fall back to /issue.
   Keep existing area labels.
 - **`build:` block:** `verify_main` (the test command that must stay green on the integration branch), `try_it`
   (the exact commands to run the app and where to look, quoted in YAML) and `required_checks`
-  (the names of the CI jobs; read them from `.github/workflows`; the loop refuses to start
-  with none).
+  (actual project CI job names from `.github/workflows`). Add a real test job
+  if none exists. The kit enforces `ship-kit-issue-link` separately. Keep this
+  name reserved for metadata.
 - Confirm preparation preserves the production safeguards from step 0. Stop on any drift.
 
 ```bash
@@ -157,8 +164,7 @@ set -e
 cd ~/repos/<repo>
 python3 ~/repos/ship-kit/sync.py .
 python3 ~/repos/ship-kit/sync.py . --check
-# Repeat the step 1 router here before continuing. Stop if it fails.
-python3 -B "${CLAUDE_SKILL_DIR}/route.py" --change '<request>' --area '<paths and effects>' --risk '<risk>'
+python3 -B "${CLAUDE_SKILL_DIR}/route.py" --check-render
 python3 scripts/sync_labels.py
 git switch -c chore/build-ready
 ```
@@ -181,9 +187,16 @@ git push -u origin chore/build-ready
 gh pr create --title "[chore] Prepare for the build" --body-file '<body file>' --base "$(python3 -c "import yaml; print((yaml.safe_load(open('.ship-kit.yml')) or {}).get('integration_branch') or 'main')")" --label chore,no-changelog,no-issue
 ```
 
-Run `verify_main` once on the integration branch. If it is red before any change, that is the first issue:
-say so in the gate. Name the preparation PR at the gate. Require independent review, successful required
-checks and owner approval on the exact revision before integration.
+Keep this PR separate. Require fresh independent review, successful project
+checks and `ship-kit-issue-link` on its exact head, and explicit owner approval.
+Stop if any evidence is missing, ambiguous or stale. Follow the repository's
+merge rules and pin the approved head. Verify the PR actually merged into B.
+While pending, stop here. Never start /build or write a PRD on `chore/build-ready`.
+
+After integration, confirm the checkout is clean, then run
+`git switch <B> && git pull --ff-only` and verify the merge is present.
+Restart at step 0, including the kit checks and risk screen. Do not continue
+directly into /build after preparation.
 
 ### Run /build
 
@@ -194,8 +207,8 @@ cat ~/repos/<repo>/.claude/skills/build/SKILL.md
 ```
 
 Grill only what the code cannot answer (`/grill-me` for what the owner must decide). Then PRD,
-milestone, issues and the gate, exactly as that skill says, plus one line for the preparation
-PR if there is one. Wait for the owner's `go`. Nothing else starts the build.
+milestone, issues and the gate, exactly as that skill says. Wait for the owner's `go`.
+Nothing else starts the build.
 
 ## 3. Report
 

@@ -4,6 +4,10 @@ from pathlib import Path
 import subprocess
 import sys
 
+import yaml
+
+METADATA = "ship-kit-issue-link"
+
 
 def route(args):
     gate = Path("scripts/standalone_review.py")
@@ -16,6 +20,25 @@ def route(args):
             or "standalone_review.py screen" not in issue or "standalone_review.py merge" not in issue
             or "build_preflight.py" not in build):
         raise ValueError("Missing review or risk gate")
+    workflow = yaml.safe_load(Path(".github/workflows/issue-link.yml").read_text(encoding="utf-8"))
+    names = [job.get("name", key) for key, job in workflow["jobs"].items()]
+    if names.count(METADATA) != 1:
+        raise ValueError(f"Expected a single {METADATA} job")
+    config = yaml.safe_load(Path(".ship-kit.yml").read_text(encoding="utf-8"))
+    if not args.check_render:
+        current = subprocess.check_output(["git", "branch", "--show-current"], text=True, timeout=15).strip()
+        if not current or current != (config.get("integration_branch") or "main"):
+            raise ValueError("Restart step 0 on the updated integration branch")
+    checks = (config.get("build") or {}).get("required_checks")
+    if (not isinstance(checks, list) or not all(isinstance(c, str) and c.strip() == c and c for c in checks)
+            or not any(c != METADATA for c in checks)):
+        reason = "Prepare build.required_checks with project CI in step 2b before filing"
+        if args.check_render:
+            raise ValueError(reason)
+        print(reason, file=sys.stderr)
+        return "/build"
+    if args.check_render:
+        return "Render ready"
     if args.risk != "low" or not args.change.strip() or not args.area.strip():
         return "/build"
     if args.issues not in (1, 2):
@@ -31,11 +54,12 @@ def route(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--change", required=True)
-    parser.add_argument("--area", required=True)
+    parser.add_argument("--check-render", action="store_true", help="Validate preparation without routing work")
+    parser.add_argument("--change", default="")
+    parser.add_argument("--area", default="")
     parser.add_argument("--risk", default="unknown")
     parser.add_argument("--issues", type=int, default=0)
     try:
         print(route(parser.parse_args()))
-    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+    except (OSError, ValueError, AttributeError, KeyError, TypeError, yaml.YAMLError, subprocess.SubprocessError) as exc:
         sys.exit(f"Stop. Update ship-kit and check the render. {exc}")

@@ -33,10 +33,10 @@ Reach: the same channel; they only do something in Claude Code.
 |---|---|---:|---:|
 | `build-monitor` | Turn this chat into the build monitor, the one place where the owner follows every autonomous build on the homeserver (the serial loop runs as the owner in `cla | 84 | 2 |
 | `build-status` | Show how a serial build (ship-kit scripts/build_serial.py) of any repo under ~/repos is going, from whatever session you are in — is the unit running, the last | 43 | 2 |
-| `dev` | Use for /dev, fixes, features and new apps under ~/repos. Screen risk first. Send sensitive, uncertain, new-project or large requests to /build. Only clearly lo | 188 | 2 |
+| `dev` | Use for /dev, fixes, features and new apps under ~/repos. Screen risk first. Send sensitive, uncertain, new-project or large requests to /build. Only clearly lo | 201 | 2 |
 | `fact-check` | Systematic claim-by-claim verification for any content before it ships. Modeled on professional fact-checking desks (The New Yorker, ProPublica, IFCN standards) | 30 | 1 |
 | `local-merge` | Use only for GitHub Actions billing refusals on a same-repo PR into non-production integration. Run checks locally, request owner approval for the tested revisi | 100 | 2 |
-| `new-app` | Start a new application from one sentence — create the sekond/<name> repo with ship-kit, give it a Remote Control session, then hand over to the repo's /build f | 162 | 2 |
+| `new-app` | Start a new application from one sentence — create the sekond/<name> repo with ship-kit, give it a Remote Control session, then hand over to the repo's /build f | 165 | 2 |
 | `server-audit` | Read-only security audit of the Ubuntu Docker homeserver. Claude checks what is reachable (listeners, published ports, Tailscale Serve/Funnel), container risk ( | 100 | 5 |
 | `wattlas-linkedin-draft` | Produce the next scheduled Wattlas LinkedIn post, in advance, as a copy-paste-ready block. Runs the fixed three-pass pipeline: marketing-skills:social to draft, | 30 | 1 |
 

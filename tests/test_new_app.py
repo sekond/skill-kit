@@ -12,6 +12,12 @@ sys.path.insert(0, str(SKILL))
 import starter  # noqa: E402
 
 
+def test_dev_resolves_starter_from_its_own_directory():
+    dev = (SKILL.parent / "dev/SKILL.md").read_text(encoding="utf-8")
+    assert 'cat "${CLAUDE_SKILL_DIR}/../new-app/SKILL.md"' in dev
+    assert 'python3 "${CLAUDE_SKILL_DIR}/../new-app/starter.py"' in dev
+
+
 @pytest.fixture
 def app(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)

@@ -29,7 +29,9 @@ ls ~/repos | grep -ix -- '<repo>' || gh repo view sekond/<repo> --json name -q .
 Use the folder's real case from then on (`Wattlas`, not `wattlas`).
 
 - Neither exists: the request is a new app. Say so in one line and follow the `new-app`
-  skill of this plugin with the same arguments (`cat` its SKILL.md and follow it). Stop here.
+  skill of this plugin with the same arguments by reading `cat "${CLAUDE_SKILL_DIR}/../new-app/SKILL.md"`.
+  When following those instructions, run the starter check from the new repo with
+  `python3 "${CLAUDE_SKILL_DIR}/../new-app/starter.py"`. Stop here.
 - Only on GitHub: `cd ~/repos && gh repo clone sekond/<repo>`.
 - No first word that names a repo: `ls ~/repos` and pick the one the request is about; if
   two fit, ask which in one question.

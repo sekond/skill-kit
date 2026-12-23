@@ -59,7 +59,7 @@ def summary(hourly: bool = False) -> int:
     # The serial loop writes no status lines and no `cleared`: its alerts (a block, a run end) are kept for
     # RECENT_H hours so the hourly check can list them again, oldest first.
     cutoff = time.time() - RECENT_H * 3600
-    recent = sorted((a for a in load("owner-recent.json", []) if is_alert(a) and a["t"] >= cutoff), key=lambda a: a["t"])
+    recent = sorted((a for a in load(f"owner-{os.getuid()}-recent.json", []) if is_alert(a) and a["t"] >= cutoff), key=lambda a: a["t"])
     # `morning`: true from MORNING_HOUR Berlin time until the hourly check (--hourly) has seen it once that day, so it
     # knows when to list `recent` without a clock of its own and without remembering what it posted.
     now = datetime.now(TZ)
@@ -182,7 +182,7 @@ def follow(poll: float = 5) -> int:
                 continue
             if rec["kind"] == "alert":
                 cutoff = time.time() - RECENT_H * 3600
-                kept = [a for a in load("owner-recent.json", []) if is_alert(a) and a["t"] >= cutoff]
+                kept = [a for a in load(f"owner-{os.getuid()}-recent.json", []) if is_alert(a) and a["t"] >= cutoff]
                 if any(a.get("cursor") == entry["__CURSOR"] for a in kept):
                     continue
                 fields = ("repo", "text", "url", "issue", "milestone", "waits_owner", "key", "run_id", "invocation_id")
@@ -190,7 +190,7 @@ def follow(poll: float = 5) -> int:
                 # A closed Monitor pipe must leave the line eligible for replay.
                 if time.time() - at <= STALE_MIN * 60:
                     emit(rec)
-                save("owner-recent.json", kept[-50:])
+                save(f"owner-{os.getuid()}-recent.json", kept[-50:])
                 continue
             if time.time() - at <= STALE_MIN * 60:
                 emit(rec)

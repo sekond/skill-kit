@@ -146,3 +146,12 @@ def test_checkpoint_seek_must_find_exact_saved_row(watch, found):
     else:
         assert not error and cursor == found[-1]
         assert [row["__CURSOR"] for row in rows] == found[1:]
+
+
+def test_previous_owner_alerts_are_hidden_before_and_after_poll(watch, capsys, monkeypatch):
+    poll(watch, [entry(watch.PREFIX + json.dumps(dict(kind="alert", repo="sekond/App", text="B")))])
+    assert status(watch, capsys)["recent"][0]["text"] == "B"
+    monkeypatch.setattr(watch.os, "getuid", lambda: 303)
+    assert not status(watch, capsys)["recent"]
+    poll(watch)
+    assert not status(watch, capsys)["recent"]

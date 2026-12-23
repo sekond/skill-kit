@@ -174,8 +174,8 @@ def test_summary_lists_recent_serial_loop_alerts(tmp_path: Path) -> None:
     j.watch(2)
     state = tmp_path / "state"
     (state / "last_status.json").write_text(json.dumps({"t": old}))          # a stale status from the old user
-    recent = json.loads((state / "owner-recent.json").read_text())
-    (state / "owner-recent.json").write_text(json.dumps([{"t": old, "text": "a day old", "waits_owner": True}] + recent))
+    recent = json.loads((state / f"owner-{os.getuid()}-recent.json").read_text())
+    (state / f"owner-{os.getuid()}-recent.json").write_text(json.dumps([{"t": old, "text": "a day old", "waits_owner": True}] + recent))
     s = j.summary()
     assert [a["text"] for a in s["recent"]] == ["#4 blocked: x", "#9 blocked: y"], "older than a day drops out"
     assert all(a["waits_owner"] and a["repo"] == "sekond/x" for a in s["recent"])
@@ -220,6 +220,6 @@ def test_old_statuses_are_not_reported_and_a_corrupt_recent_is_skipped(tmp_path:
     state = tmp_path / "state"
     state.mkdir()
     (state / "status.json").write_text(json.dumps({"sekond/w": {"t": 1, "alerts": [{"key": "gap-x", "severity": "routine"}]}}))
-    (state / "owner-recent.json").write_text(json.dumps([{"t": "x"}, "junk", {"t": time.time(), "text": "ok"}]))
+    (state / f"owner-{os.getuid()}-recent.json").write_text(json.dumps([{"t": "x"}, "junk", {"t": time.time(), "text": "ok"}]))
     s = j.summary()
     assert not s.get("repos") and not s.get("alerts") and [a["text"] for a in s["recent"]] == ["ok"]

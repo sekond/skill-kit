@@ -47,38 +47,86 @@ cd ~/repos && gh repo create sekond/<name> --private --clone -d "<one line>"
 cd ~/repos/<name>
 ```
 
-Write, in this order:
+Start with **non-production main** and publication only. Check hosting integrations,
+webhooks and repository automation before the first push. Disable automatic production
+deployment or stop. Never opt into a live integration push to get through setup.
+Use the following Python starter as an example. Adapt the project, areas, dependency
+installation, test code and commands to the actual stack. Keep the two verification
+commands and the CI job in sync.
 
-- `.ship-kit.yml` — `project`, `repo: sekond/<name>`, `notes_file: CHANGELOG.md`,
-  `verify_command: <the test command>`, `draft_prs: true`, `area_labels` (name, color,
-  description; one per area), `extra_allow` (the test runner, the dev server, the package
-  installer), and
-  ```yaml
-  build:
-    verify_main: <the test command>
-    required_checks: [<the CI job name>]
-  ```
-  `required_checks` must name the CI job (the one in `.github/workflows` that runs the tests);
-  the serial build loop refuses to start without it. If there is no workflow yet, the scaffold
-  issue creates it, and you fill in the job name here once it is decided.
-  Only when the stack deploys on push to `main` without `/ship`: say so and ask whether to
-  gate the deploy on `VERSION` (recommended) or set `build.allow_main_deploy: true`.
-- `CLAUDE.md` — five to ten lines: stack, how to install, run and test, one or two rules the
-  grilling produced (e.g. "tests never touch the real database"). The kit appends its own
-  block below; do not write an `## Agent skills` section yourself.
-- `CHANGELOG.md` with `# Changelog` and `## [Unreleased]`; `VERSION` containing `0.0.0`.
-- `.gitignore` for the stack, `README.md` with the one-line description.
+Write `.ship-kit.yml`. Add three to five `area_labels` with name, color and description,
+the stack's `extra_allow` entries and a concrete `build.try_it` for the first milestone.
 
-Then:
-
-```bash
-python3 ~/repos/ship-kit/sync.py .
-git add -A && git commit -m "[chore] adopt ship-kit $(cat ~/repos/ship-kit/VERSION)" && git push -u origin main
-python3 scripts/sync_labels.py
-~/claude-config/bin/rc-up.sh        # the new repo gets its Remote Control session now, not in 5 min
+```yaml
+project: sample
+repo: sekond/sample
+notes_file: CHANGELOG.md
+integration_branch: main
+publication_only: true
+draft_prs: true
+verify_command: python3 -m unittest discover -s tests -v
+build:
+  allow_main_deploy: false
+  verify_main: python3 -m unittest discover -s tests -v
+  required_checks: [test]
 ```
 
-Report the repo URL and that the session `<name>` exists in the app. Do not stop here.
+Include the dependency file, test harness and a real test now. For example, put this
+starter check in `tests/test_bootstrap.py` and keep it when application tests arrive.
+
+```python
+from pathlib import Path
+import unittest
+
+
+class Bootstrap(unittest.TestCase):
+    def test_release_version(self):
+        self.assertRegex(Path("VERSION").read_text().strip(), r"^[0-9]+\.[0-9]+\.[0-9]+$")
+```
+
+Create `.github/workflows/test.yml` before rendering. Add setup steps before the final
+command as needed. Keep `test` unconditional on every PR, including the first PRD.
+
+```yaml
+name: CI
+"on":
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -v
+```
+
+Write `CLAUDE.md` with the stack, install, run, test and one or two standing rules.
+The kit appends its own Agent skills block. Add `CHANGELOG.md` with `# Changelog` and
+`## [Unreleased]`, `VERSION` containing `0.0.0`, a stack `.gitignore` and `README.md`.
+
+Run the actual verification command and confirm it executes at least one test. Fix any
+failure before proceeding. Run the following from the new root and stop on **any** error.
+The starter check requires PyYAML. If the kit lacks the placeholder guard, wait for a
+released kit that supports it. Never push the old render or patch a generated workflow.
+
+```bash
+set -e
+python3 ~/repos/ship-kit/sync.py .
+python3 ~/repos/ship-kit/sync.py . --check
+python3 "${CLAUDE_SKILL_DIR}/starter.py"
+git add -A
+git commit -m "[chore] adopt ship-kit $(cat ~/repos/ship-kit/VERSION)"
+git branch -m main
+git push -u origin main
+python3 scripts/sync_labels.py
+~/claude-config/bin/rc-up.sh
+```
+
+Confirm the initial Release run skipped publication and no `v0.0.0` tag or release exists.
+Stop on any discrepancy. Report the repo URL and that the session `<name>` exists in the app. Do not stop here.
 
 ## 3. Hand over to /build, from here
 
@@ -92,12 +140,31 @@ cat ~/repos/<name>/.claude/skills/build/SKILL.md
 Run its steps with `cd ~/repos/<name> &&` in front of every command. The grilling is done,
 so its step 1 reduces to writing `docs/prd/v1.md` from this conversation (`/to-spec` if
 installed). Plan only the first milestone, a walking skeleton whose first issue is the
-**scaffold** (skeleton, storage, test harness, CI workflow, dependency file, the dev-server
-command from `CLAUDE.md`) that every other issue of that milestone is `Blocked by:`. Later
-milestones are later `/build` runs. Print the gate exactly as that skill specifies and wait for
-the owner's `go`. Only `/build` starts the run, and one milestone is one run.
+**scaffold** (skeleton, storage, app tests and the dev-server command from `CLAUDE.md`)
+that every other issue depends on via `Blocked by:`. The scaffold extends the existing CI.
+Later milestones are later `/build` runs.
 
-## 4. Report
+Before printing the gate, require the first PRD's `test` job to pass on its exact head.
+Use `gh pr checks <PR> --watch` and confirm the named successful check on that SHA.
+Stop on absent, skipped, pending or failed evidence. Print the gate as specified and
+wait for the owner's `go`. Only `/build` starts the run, and one milestone is one run.
+
+## 4. First release and production
+
+After the milestone, use `/ship` with the full untagged history and a real version
+above `0.0.0`. Require the owner's explicit approval of the tested candidate and notes.
+Publication alone makes no claim about production.
+
+For production, use a separately reviewed configuration change. Keep main non-production
+until an approved release. Remove `publication_only`, set `firebase_project` for the
+release deploy or `deploy_workflow` for an explicitly gated external deploy, configure
+`smoke_command` and set `live_version_url: https://example.org/version.txt` to an endpoint
+serving the live artifact's version (plain text or JSON). If main must deploy on push,
+first establish a separate non-production integration branch and require owner-approved
+promotion to main. Reject an unguarded production path. Verify the approved tag, commit,
+deployment and live identity before calling the release shipped.
+
+## 5. Report
 
 Three lines: the repo URL, the milestones page `https://github.com/sekond/<name>/milestones`, and
 how to follow the run (`/sekond-code:build-status <name>`). Then stop; the `/build` session

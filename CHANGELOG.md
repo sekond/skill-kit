@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.2 — 2026-12-23
+
+- Bind local billing fallback to owner-approved checks, PR, base, head and tree. Verify the resulting squash commit and leave deployments to `/ship` (#43).
+- Bootstrap a working PR test before the first build gate. Require safe integration and placeholder release guards before pushing a new project (#44).
+
 ## 0.12.1 — 2026-12-23
 
 - Check both plugins, the committed catalog and the full Linux suite on every PR to main (#39).

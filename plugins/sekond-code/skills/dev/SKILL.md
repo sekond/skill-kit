@@ -50,6 +50,11 @@ be read: ask the owner which branch to use. Never stash or discard someone's wor
 cd ~/repos/<repo> && git switch <B> && git pull --rebase
 ```
 
+Check hosting settings, workflows, webhooks and `build.allow_main_deploy` before
+preparation or issue work. Stop if an integration push can reach production without
+separate owner approval or its effect is unknown. Establish non-production integration
+or an explicit production gate first. This applies to both routes.
+
 Then the kits, both read-only (sekond/ship-kit#283):
 
 ```bash
@@ -101,9 +106,9 @@ Its plan gate and merge rules apply. Report the PR and stop.
 
 If the repo has no `.claude/skills/issue/SKILL.md`, it has not adopted ship-kit: say so and offer to
 prepare it as step 2b does (its kit check first). Its `chore/build-ready` PR must land before the issue,
-which branches from the integration branch: show it to the owner with the two notes 2b puts at its gate
-(`verify_main` red on the integration branch; pushes there deploy without `/ship`), and on their word and
-green checks merge it (`gh pr merge <n> --squash`), then `git switch <B> && git pull --rebase` (step 0's branch), `cat`
+which branches from the integration branch: show it to the owner with any existing `verify_main`
+failure, the confirmed production safeguards from step 0 and the tested head SHA. On their word and
+green checks merge it (`gh pr merge <n> --squash --match-head-commit <SHA>`), then `git switch <B> && git pull --rebase` (step 0's branch), `cat`
 the now-present `.claude/skills/issue/SKILL.md` and continue with the issue. No check reports at all
 (`gh pr checks <n>` still says "no checks reported" five minutes after the PR opened: Actions disabled or
 refused): tell the owner and stop. The owner declines, the kit check stops it, or the
@@ -149,7 +154,7 @@ missing and stop. A repository that already has ship-kit can still take `/issue`
   (the exact commands to run the app and where to look, quoted in YAML) and `required_checks`
   (the names of the CI jobs; read them from `.github/workflows`; the loop refuses to start
   with none).
-- If pushes to the integration branch deploy without `/ship`, say so in the gate.
+- Confirm preparation preserves the production safeguards from step 0. Stop on any drift.
 
 ```bash
 cd ~/repos/<repo> && python3 ~/repos/ship-kit/sync.py . && python3 scripts/sync_labels.py

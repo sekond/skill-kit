@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.1 — 2026-12-23
+
+- Check both plugins, the committed catalog and the full Linux suite on every PR to main (#39).
+- Compare synced paths with Git using forward slashes so an identical Windows checkout reports no drift.
+
 ## 0.12.0 — 2026-12-11
 
 - New `sekond-code:server-audit`: a read-only security audit of the homeserver. Bundled scripts collect

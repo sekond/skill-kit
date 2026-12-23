@@ -342,7 +342,7 @@ def differs_from(ref: str, plugin: str, synced: Path) -> list[str] | None:
     if tree.returncode:
         return None
     want = {path.split(f"plugins/{plugin}/", 1)[1]: path for path in tree.stdout.split("\0") if path}
-    have = {str(f.relative_to(synced)): f for f in (synced / "skills").rglob("*")
+    have = {f.relative_to(synced).as_posix(): f for f in (synced / "skills").rglob("*")
             if f.is_file() and "__pycache__" not in f.parts}
     out = sorted(set(want) ^ set(have))
     for rel in sorted(set(want) & set(have)):

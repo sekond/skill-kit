@@ -13,13 +13,13 @@ WATCH = Path(__file__).resolve().parents[1] / "plugins" / "sekond-code" / "skill
 FAKE = r'''#!/usr/bin/env python3
 import json, os, sys
 entries = [json.loads(l) for l in open(os.environ["FAKE_JOURNAL"]) if l.strip()]
-after = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--after-cursor=")), None)
+after = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--cursor=")), None)
 if after is not None:
     known = [e["__CURSOR"] for e in entries]
     if after not in known:                # as journalctl does for a cursor it cannot seek to
         print("Failed to seek to cursor: Invalid argument", file=sys.stderr)
         sys.exit(1)
-    entries = entries[known.index(after) + 1:]
+    entries = entries[known.index(after):]
 elif "-n" in sys.argv:
     entries = entries[-int(sys.argv[sys.argv.index("-n") + 1]):]
 uids = [a.split("=", 1)[1] for a in sys.argv if a.startswith("_UID=")]
@@ -113,6 +113,21 @@ def test_a_cursor_the_journal_no_longer_knows_is_said_and_replaced(tmp_path: Pat
     assert [l["kind"] for l in lines] == ["watch"] and "refused where the watch stopped" in lines[0]["text"]
     j.add({"repo": "sekond/x", "kind": "merged", "severity": "routine", "text": "after"})
     assert [l["text"] for l in j.watch(2)] == ["after"]
+
+
+def test_dedicated_account_replays_from_empty_journal_and_handles_notify_failure(tmp_path):
+    import pwd
+    j = Journal(tmp_path)
+    j.env["BUILD_MONITOR_USER"] = "nobody"
+    assert j.watch(2) == []
+    unit = dict(unit="", system_unit="claude-build-serial@App.service", uid=pwd.getpwnam("nobody").pw_uid)
+    j.add(dict(repo="sekond/App", kind="alert", run_id="a"*32, text="blocked"), **unit)
+    j.add("[build] notify command killed after 1 s", **unit)
+    assert [row.get("key") for row in j.watch(2)] == [None, "notification"]
+    assert j.watch(2) == []
+    summary = j.summary()
+    assert summary["monitor"] == "connected" and summary["quiet_min"] is None
+    assert summary["recent"][0]["run_id"] == "a"*32
 
 
 def test_a_journal_that_keeps_failing_raises_one_alert_and_status_waits_owner_wins(tmp_path: Path) -> None:

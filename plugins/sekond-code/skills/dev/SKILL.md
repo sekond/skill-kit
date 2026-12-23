@@ -208,7 +208,19 @@ cat ~/repos/<repo>/.claude/skills/build/SKILL.md
 
 Grill only what the code cannot answer (`/grill-me` for what the owner must decide). Then PRD,
 milestone, issues and the gate, exactly as that skill says. Wait for the owner's `go`.
-Nothing else starts the build.
+
+Planning, rendering and /issue need no running service. Immediately before
+each unattended start or restart, on the clean, verified integration checkout,
+require a successful isolation check in addition to the owner's approval.
+
+```bash
+python3 -B "${CLAUDE_SKILL_DIR}/route.py" --check-launch
+```
+
+This calls `python3 scripts/build_isolation.py check`. Stop on a missing,
+incompatible, timed-out or failed check. Report the reason and wait for the
+operator to provision the dedicated service. Never fall back to running the
+loop directly, a user unit or the owner's account. Only /build starts the run.
 
 ## 3. Report
 

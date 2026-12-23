@@ -59,6 +59,18 @@ def test_paged_current_summary_with_later_unrelated_comment(snapshot):
     assert snapshot["record"].read_bytes() == before
 
 
+def test_isolated_export_never_falls_back_to_owner_clone(snapshot, tmp_path):
+    import build_status
+    root = snapshot["record"].parent.parent
+    export = tmp_path / "export.json"
+    assert "No confirmed result" in build_status.report(root, status_export=export)
+    export.write_bytes(snapshot["record"].read_bytes())
+    snapshot["record"].write_text("stale")
+    assert "2 merged" in build_status.report(root, status_export=export)
+    export.write_text(json.dumps(dict(snapshot["current"], invocation_id="f"*32)))
+    assert "No confirmed result" in build_status.report(root, status_export=export)
+
+
 @pytest.mark.parametrize("change", ["active", "activating", "failed", "deactivating", "unknown"])
 def test_not_confirmed_while_running_or_failed(snapshot, change):
     snapshot["active"] = change

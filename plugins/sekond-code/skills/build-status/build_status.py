@@ -75,9 +75,11 @@ def summary(run):
     return result
 
 
-def report(root, milestone=None):
+def report(root, milestone=None, status_export=None):
     try:
-        record = root / ".build/current-run.json"
+        record = root / ".build/current-run.json" if status_export is None else status_export
+        if status_export is not None and not record.is_absolute():
+            raise ValueError("Expected an absolute operator export path")
         run = json.loads(record.read_text(encoding="utf-8"), object_pairs_hook=unique_fields)
         if (not re.fullmatch(r"[a-zA-Z0-9_.-]+", root.name) or run["repo"] != f"sekond/{root.name}"
                 or not IDENTITY.fullmatch(run["run_id"]) or not IDENTITY.fullmatch(run["invocation_id"])
@@ -99,4 +101,6 @@ def report(root, milestone=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--milestone")
-    print(report(Path.cwd(), parser.parse_args().milestone))
+    parser.add_argument("--status-export", type=Path, help="Read-only current-run.json supplied by the operator")
+    args = parser.parse_args()
+    print(report(Path.cwd(), args.milestone, args.status_export))

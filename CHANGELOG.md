@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.4 — 2026-12-23
+
+- Require the dedicated ship-kit isolation check before unattended launch and host readiness. Read current run evidence from a read-only service export for isolated builds.
+- Report stale watches, journal gaps and failed notification hooks in chat. Preserve serial attempt IDs on replay and clarify which hourly check consumes the morning reminder (#36).
+
 ## 0.12.3 — 2026-12-23
 
 - Screen risk before sizing in `/dev`. Route sensitive or uncertain work to `/build`, check the rendered gates before handoff and require independent approval for eligible local billing exceptions (#46).

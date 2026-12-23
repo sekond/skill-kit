@@ -33,12 +33,24 @@ def route(args):
     if (not isinstance(checks, list) or not all(isinstance(c, str) and c.strip() == c and c for c in checks)
             or not any(c != METADATA for c in checks)):
         reason = "Prepare build.required_checks with project CI in step 2b before filing"
-        if args.check_render:
+        if args.check_render or args.check_launch:
             raise ValueError(reason)
         print(reason, file=sys.stderr)
         return "/build"
     if args.check_render:
         return "Render ready"
+    if args.check_launch:
+        isolation = Path("scripts/build_isolation.py")
+        if not isolation.is_file() or not isolation.stat().st_size:
+            raise ValueError("Missing isolation check. Unattended launch refused")
+        serial = Path("scripts/build_serial.py").read_text(encoding="utf-8")
+        if ("build_isolation.py check && systemctl start claude-build-serial@" not in build
+                or "systemd-run" in build or "python3 scripts/build_serial.py" in build
+                or "isolation.require_service()" not in serial.partition("sys.exit(run(")[0]
+                or "sys.exit(run(" not in serial):
+            raise ValueError("Incompatible launcher or runtime. Update the whole kit before launch")
+        subprocess.run([sys.executable, "-B", str(isolation), "check"], check=True, timeout=60)
+        return "Isolation checked"
     if args.risk != "low" or not args.change.strip() or not args.area.strip():
         return "/build"
     if args.issues not in (1, 2):
@@ -54,7 +66,9 @@ def route(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check-render", action="store_true", help="Validate preparation without routing work")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check-render", action="store_true", help="Validate preparation without routing work")
+    mode.add_argument("--check-launch", action="store_true", help="Require the isolated service before unattended launch")
     parser.add_argument("--change", default="")
     parser.add_argument("--area", default="")
     parser.add_argument("--risk", default="unknown")

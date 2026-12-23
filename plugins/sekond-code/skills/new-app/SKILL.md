@@ -156,6 +156,10 @@ the gate, require both the project job `test` and the separate metadata job
 and confirm both named jobs succeeded on that SHA.
 Stop on absent, skipped, pending or failed evidence. Print the gate as specified and
 wait for the owner's `go`. Only `/build` starts the run, and one milestone is one run.
+Immediately before unattended launch or restart on the verified integration checkout,
+require `python3 -B "${CLAUDE_SKILL_DIR}/../dev/route.py" --check-launch`.
+This runs `python3 scripts/build_isolation.py check`. Stop on any failure,
+including an absent check or service. Never fall back to an owner or user unit.
 
 ## 4. First release and production
 

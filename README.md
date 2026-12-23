@@ -47,13 +47,35 @@ individually uploaded account skills that duplicate the plugin.
 ## Publish a change
 
 1. Edit the skill under `plugins/sekond/skills/` or `plugins/sekond-code/skills/`.
-2. `python3 kit.py lint && python3 -m pytest`
-3. Bump `VERSION`, add a `CHANGELOG.md` line, `python3 kit.py catalog`, commit, open a PR, merge.
+2. Bump `VERSION`, add a `CHANGELOG.md` line and run `python3 kit.py catalog`.
+3. Run the checks below, commit, open a PR to `main` and wait for `skill-kit-ci` on its latest commit before merging.
 4. Nothing else is expected. The plugins carry no `version`, so that an installation follows the commits of
    `main`; Claude Code's docs say so for plugins a terminal installs itself, and for the claude.ai side they
    only say that marketplace plugins "update from their source" (to be confirmed with the first commit after
    0.11.0). `python3 kit.py status` in a new session shows whether a change has arrived. If it has not, press
    **Check for updates** on the marketplace on claude.ai.
+
+## Pull request checks
+
+Every pull request to `main`, including a draft or documentation change, runs
+`skill-kit-ci` on GitHub-hosted Linux with Python 3.12. To reproduce it in a clean virtual environment, run
+
+```bash
+python3 -m pip install pytest==9.1.1 PyYAML==6.0.3
+python3 kit.py lint
+python3 kit.py catalog --check
+python3 -m pytest -q
+```
+
+The monitor tests use a fake journal. No live account or server is needed. CI checks the committed
+catalog without rewriting it. For a stale catalog, regenerate it locally and commit the diff.
+For an infrastructure failure, rerun failed jobs in Actions. Check the latest commit again with
+`gh pr checks <PR> --watch`.
+
+The repository administrator manages the rule for `main`. Require a PR and the GitHub Actions
+check `skill-kit-ci` after its first successful run. Before changing the rule, save the current
+ruleset and branch protection settings. To roll back, restore that snapshot or disable only the
+new rule if there was no previous one. Preserve all unrelated restrictions.
 
 ## Once per account, in the browser
 

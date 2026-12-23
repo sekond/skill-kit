@@ -112,6 +112,22 @@ def test_unattended_launch_alone_requires_isolation(repo):
     assert route(repo, "unknown", "Prepare", ready=True).returncode == 0
     assert check().returncode != 0
     gate.write_text("import sys\nassert sys.argv[1:] == ['check']\n")
+    # A new helper alongside an old operator skill or owner-account loop is incomplete.
+    assert check().returncode != 0
+    serial = repo / "scripts/build_serial.py"
+    serial.write_text("isolation.require_service()\nsys.exit(run(sys.argv[1]))")
+    assert check().returncode != 0
+    build = repo / ".claude/skills/build/SKILL.md"
+    updated = build.read_text() + "\npython3 scripts/build_isolation.py check && systemctl start claude-build-serial@<repo>"
+    build.write_text(updated + "\nsystemd-run --user")
+    assert check().returncode != 0
+    build.write_text(updated)
+    serial.write_text("sys.exit(run(sys.argv[1]))")
+    assert check().returncode != 0
+    serial.write_text("isolation.require_service()\nsys.exit(run(sys.argv[1]))")
+    gate.write_text("raise SystemExit(4)")
+    assert check().returncode != 0
+    gate.write_text("import sys\nassert sys.argv[1:] == ['check']\n")
     assert check().returncode == 0
     subprocess.run(["git", "switch", "-q", "-c", "draft"], cwd=repo, check=True)
     assert check().returncode != 0

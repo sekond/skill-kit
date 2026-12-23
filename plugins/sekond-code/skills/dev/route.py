@@ -43,6 +43,12 @@ def route(args):
         isolation = Path("scripts/build_isolation.py")
         if not isolation.is_file() or not isolation.stat().st_size:
             raise ValueError("Missing isolation check. Unattended launch refused")
+        serial = Path("scripts/build_serial.py").read_text(encoding="utf-8")
+        if ("build_isolation.py check && systemctl start claude-build-serial@" not in build
+                or "systemd-run" in build or "python3 scripts/build_serial.py" in build
+                or "isolation.require_service()" not in serial.partition("sys.exit(run(")[0]
+                or "sys.exit(run(" not in serial):
+            raise ValueError("Incompatible launcher or runtime. Update the whole kit before launch")
         subprocess.run([sys.executable, "-B", str(isolation), "check"], check=True, timeout=60)
         return "Isolation checked"
     if args.risk != "low" or not args.change.strip() or not args.area.strip():

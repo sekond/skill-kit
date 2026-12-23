@@ -112,3 +112,17 @@ def test_watch_armed_before_dedicated_account_is_not_covering_it(watch, capsys):
     poll(watch)
     watch.watched_uids = lambda: (202, [101, 202])
     assert status(watch, capsys)["monitor"] != "connected"
+
+
+@pytest.mark.parametrize("found", [[], ["next"], ["c1", "next"], ["c1"]])
+def test_checkpoint_seek_must_find_exact_saved_row(watch, found):
+    def journal(args, **kwargs):
+        rows = [json.dumps(entry("notice", pos)) for pos in found]
+        return types.SimpleNamespace(returncode=0, stdout="\n".join(rows), stderr="")
+    watch.subprocess = types.SimpleNamespace(run=journal)
+    rows, cursor, error = watch.read_new([202], "c1", 90000)
+    if "c1" not in found:
+        assert error and cursor is None and not rows
+    else:
+        assert not error and cursor == found[-1]
+        assert [row["__CURSOR"] for row in rows] == found[1:]

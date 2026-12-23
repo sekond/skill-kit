@@ -113,7 +113,7 @@ def read_new(uids: list[int], cursor: str | None, since: float) -> tuple[list[di
     following it through a pipe buffers its output, and lines arrive late. Several _UID matches
     are ORed, and one cursor covers them all."""
     args = ["journalctl", "-o", "json", "--no-pager", f"_COMM={COMM}", *[f"_UID={u}" for u in uids]]
-    args += [f"--after-cursor={cursor}"] if cursor else [f"--since=@{int(since)}"]
+    args += [f"--cursor={cursor}"] if cursor else [f"--since=@{int(since)}"]
     proc = subprocess.run(args, capture_output=True, text=True, timeout=20)
     if proc.returncode != 0 or any(warning in proc.stderr.lower() for warning in
                                    ("insufficient permissions", "not seeing messages from other users", "permission denied")):
@@ -129,6 +129,11 @@ def read_new(uids: list[int], cursor: str | None, since: float) -> tuple[list[di
             entries.append(row)
         except ValueError:
             return [], cursor, "unreadable journal entry"
+    if cursor:
+        # A successful seek after journal rotation can land on the nearest surviving row.
+        if not entries or entries[0]["__CURSOR"] != cursor:
+            return [], None, "journal checkpoint missing after seek"
+        entries = entries[1:]
     new = entries[-1].get("__CURSOR") if entries else cursor
     return entries, new, ""
 

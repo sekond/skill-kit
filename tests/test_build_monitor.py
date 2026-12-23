@@ -13,13 +13,13 @@ WATCH = Path(__file__).resolve().parents[1] / "plugins" / "sekond-code" / "skill
 FAKE = r'''#!/usr/bin/env python3
 import json, os, sys
 entries = [json.loads(l) for l in open(os.environ["FAKE_JOURNAL"]) if l.strip()]
-after = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--after-cursor=")), None)
+after = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--cursor=")), None)
 if after is not None:
     known = [e["__CURSOR"] for e in entries]
     if after not in known:                # as journalctl does for a cursor it cannot seek to
         print("Failed to seek to cursor: Invalid argument", file=sys.stderr)
         sys.exit(1)
-    entries = entries[known.index(after) + 1:]
+    entries = entries[known.index(after):]
 elif "-n" in sys.argv:
     entries = entries[-int(sys.argv[sys.argv.index("-n") + 1]):]
 uids = [a.split("=", 1)[1] for a in sys.argv if a.startswith("_UID=")]

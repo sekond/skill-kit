@@ -323,11 +323,13 @@ def test_setup_sh_step_4_counts_only_the_live_folders_copy_and_keeps_going(tmp_p
         assert (d / "market-removed").exists() == want_removed, layout
 
 
-def test_build_monitor_ready_answers_without_a_build_user():
-    """skill-kit#35 review: without a build user no status is ever fresh, so `ready?` needs its own rule."""
+def test_build_monitor_readiness_requires_isolation_and_fresh_coverage():
+    """A null dispatcher heartbeat must never authorize an unattended launch."""
     text = (kit.KIT / "plugins/sekond-code/skills/build-monitor/SKILL.md").read_text()
     ready = text[text.index("## ready?"):]
-    assert "`quiet_min` is null" in ready and "Build host ready." in ready
+    assert "--check-launch" in ready and "Build host readiness unconfirmed" in ready
+    assert "connected coverage" in ready and "cannot establish readiness" in ready
+    assert "Never suggest running under the owner or a user unit" in ready
     hourly = text[text.index("## hourly"):text.index("## Handling a line")]
     assert "--summary --hourly" in hourly, "only the hourly check uses up `morning`"
 

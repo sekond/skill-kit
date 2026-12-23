@@ -1,6 +1,7 @@
 """Read a single systemd attempt and its exact tracking comment. No mutations."""
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -21,26 +22,42 @@ def unique_fields(pairs):
     return fields
 
 
-def latest_invocation(name):
-    """Transient services disappear after --collect. Also check the last journal entry."""
-    entries = []
-    installed = f"claude-build-serial@{name}.service"
-    fallback = f"claude-build-serial-{name}.service"
-    for scope, unit in [((), installed), (("--user",), fallback), (("--user",), installed)]:
-        state = read("systemctl", *scope, "show", unit, "--property=ActiveState", "--value")
-        if state != "inactive":
-            raise ValueError("Unit running, failed or unknown")
-        line = read("journalctl", *scope, "-u", unit, "--no-pager", "-n", "1", "--output=json")
-        if line:
-            row = json.loads(line)
-            # Manager messages identify the subject separately from the logging process.
-            identity = row.get("USER_INVOCATION_ID") or row.get("INVOCATION_ID") or row.get("_SYSTEMD_INVOCATION_ID")
-            entries.append((int(row["__REALTIME_TIMESTAMP"]), identity))
-    latest = max(t for t, _ in entries)
-    candidates = [identity for t, identity in entries if t == latest]
-    if len(candidates) != 1:
-        raise ValueError("Ambiguous unit history")
-    return candidates[0]
+def owner(root):
+    import pwd
+    uid = os.getuid()
+    account = pwd.getpwuid(uid)
+    if (not uid or uid != os.geteuid() or root.stat().st_uid != uid
+            or root != Path(account.pw_dir) / "repos" / root.name):
+        raise ValueError("Unexpected owner checkout")
+    return account.pw_name, uid
+
+
+def latest_invocation(root):
+    """Match the installed owner unit and the subject of its latest journal entry."""
+    name, uid = owner(root)
+    unit = f"claude-build-serial@{root.name}.service"
+    legacy = subprocess.run(["systemctl", "--user", "is-active", unit, f"claude-build-serial-{root.name}.service"],
+                            text=True, timeout=15, capture_output=True)
+    if (legacy.returncode not in {3, 4} or legacy.stderr
+            or legacy.stdout.splitlines() != ["inactive", "inactive"]):
+        raise ValueError("Legacy unit busy or unknown")
+    fields = read("systemctl", "show", unit, "--property=ActiveState,User,WorkingDirectory")
+    if dict(line.split("=", 1) for line in fields.splitlines()) != dict(
+            ActiveState="inactive", User=name, WorkingDirectory=str(root)):
+        raise ValueError("Unit busy, failed or unexpected")
+    journal = subprocess.run(["journalctl", "-u", unit, "--no-pager", "-n", "1", "--output=json"],
+                             text=True, encoding="utf-8", timeout=45, capture_output=True, check=True)
+    if journal.stderr.strip():
+        raise ValueError("Incomplete journal coverage")
+    row = json.loads(journal.stdout, object_pairs_hook=unique_fields)
+    # Manager messages identify the subject separately from the logging process.
+    if row.get("_SYSTEMD_USER_UNIT") or row.get("USER_INVOCATION_ID"):
+        raise ValueError("Unexpected user unit")
+    if row.get("_UID") == "0" and row.get("_PID") == "1" and row.get("UNIT") == unit:
+        return row.get("INVOCATION_ID")
+    if row.get("_UID") == str(uid) and row.get("_SYSTEMD_UNIT") == unit:
+        return row.get("_SYSTEMD_INVOCATION_ID")
+    raise ValueError("Unconfirmed journal source")
 
 
 def summary(run):
@@ -75,11 +92,9 @@ def summary(run):
     return result
 
 
-def report(root, milestone=None, status_export=None):
+def report(root, milestone=None):
     try:
-        record = root / ".build/current-run.json" if status_export is None else status_export
-        if status_export is not None and not record.is_absolute():
-            raise ValueError("Expected an absolute operator export path")
+        record = root / ".build/current-run.json"
         run = json.loads(record.read_text(encoding="utf-8"), object_pairs_hook=unique_fields)
         if (not re.fullmatch(r"[a-zA-Z0-9_.-]+", root.name) or run["repo"] != f"sekond/{root.name}"
                 or not IDENTITY.fullmatch(run["run_id"]) or not IDENTITY.fullmatch(run["invocation_id"])
@@ -87,10 +102,11 @@ def report(root, milestone=None, status_export=None):
                 or not run["milestone"].strip() or len(run["milestone"].splitlines()) != 1
                 or (milestone is not None and run["milestone"] != milestone)):
             raise ValueError("No matching run")
-        if latest_invocation(root.name) != run["invocation_id"]:
+        pending = record.with_name("pending-run")
+        if os.path.lexists(pending) or latest_invocation(root) != run["invocation_id"]:
             raise ValueError("Another invocation")
         totals = summary(run)
-        if (latest_invocation(root.name) != run["invocation_id"]
+        if (latest_invocation(root) != run["invocation_id"] or os.path.lexists(pending)
                 or json.loads(record.read_text(encoding="utf-8"), object_pairs_hook=unique_fields) != run):
             raise ValueError("Attempt changed")
         return f"{run['repo']} #{run['tracking']} ({run['milestone']}) {totals}"
@@ -101,6 +117,5 @@ def report(root, milestone=None, status_export=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--milestone")
-    parser.add_argument("--status-export", type=Path, help="Read-only current-run.json supplied by the operator")
     args = parser.parse_args()
-    print(report(Path.cwd(), args.milestone, args.status_export))
+    print(report(Path.cwd(), args.milestone))

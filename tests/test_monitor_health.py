@@ -12,19 +12,17 @@ WATCH = Path(__file__).resolve().parents[1] / "plugins/sekond-code/skills/build-
 
 @pytest.fixture
 def watch(tmp_path, monkeypatch):
-    if sys.platform == "win32":
-        monkeypatch.setitem(sys.modules, "pwd", types.ModuleType("pwd"))
     spec = importlib.util.spec_from_file_location("watch", WATCH)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     module.STATE = tmp_path
-    module.watched_uids = lambda: (202, [101, 202])
+    monkeypatch.setattr(module.os, "getuid", lambda: 202, raising=False)
     module.time = types.SimpleNamespace(time=lambda: 100000, sleep=lambda _: sys.exit())
     return module
 
 
 def poll(watch, rows=(), error=""):
-    watch.read_new = lambda uids, cursor, since: (rows, rows[-1]["__CURSOR"] if rows else cursor, error)
+    watch.read_new = lambda uid, cursor, since: (rows, rows[-1]["__CURSOR"] if rows else cursor, error)
     with pytest.raises(SystemExit):
         watch.follow()
 
@@ -50,7 +48,7 @@ def test_monitor_unknown_fresh_stale_and_read_error(watch, capsys):
     poll(watch, error="permission denied")
     assert status(watch, capsys)["monitor"] == "disconnected"
     poll(watch)
-    assert "quiet" not in capsys.readouterr().out  # dedicated account has no timer
+    assert "quiet" not in capsys.readouterr().out  # serial service has no timer
     assert status(watch, capsys)["monitor"] == "connected"
 
 
@@ -73,7 +71,7 @@ def test_serial_failure_preserves_run_and_redacts_hook_output_on_replay(watch, c
 def test_empty_journal_keeps_a_restart_boundary_and_cursor_loss_is_visible(watch, capsys):
     poll(watch)
     watch.time.time = lambda: 100060
-    def check_start(uids, cursor, since):
+    def check_start(uid, cursor, since):
         assert cursor is None and since <= 100000
         return [], "c1", ""
     watch.read_new = check_start
@@ -107,11 +105,33 @@ def test_broken_delivery_pipe_does_not_acknowledge_the_event(watch, capsys):
     assert len(status(watch, capsys)["recent"]) == 1
 
 
-def test_watch_armed_before_dedicated_account_is_not_covering_it(watch, capsys):
-    watch.watched_uids = lambda: (None, [101])
-    poll(watch)
-    watch.watched_uids = lambda: (202, [101, 202])
-    assert status(watch, capsys)["monitor"] != "connected"
+def test_old_multi_uid_monitor_requires_rearm_and_fresh_history(watch, capsys):
+    watch.save("monitor.json", dict(t=100000, ok=True, uids=[101, 202]))
+    watch.save("cursor.json", dict(cursor="old", uids=[101, 202]))
+    watch.save("recent.json", [dict(t=99999, text="old alert")])
+    before = status(watch, capsys)
+    assert before["monitor"] != "connected" and not before["recent"]
+
+    def journal(args, **kwargs):
+        assert [x for x in args if x.startswith("_UID=")] == ["_UID=202"]
+        assert "--since=@13600" in args
+        return types.SimpleNamespace(returncode=0, stdout="", stderr="")
+    watch.subprocess = types.SimpleNamespace(run=journal)
+    with pytest.raises(SystemExit):
+        watch.follow()
+    after = status(watch, capsys)
+    assert after["monitor"] == "connected" and after["gap"] and not after["recent"]
+
+
+def test_relay_requires_owner_matching_repo_and_system_service(watch, capsys):
+    msg = watch.PREFIX + json.dumps(dict(kind="alert", repo="sekond/App", text="blocked"))
+    rows = [entry(msg, "u") | {"_SYSTEMD_USER_UNIT": "claude-build-serial@App.service"},
+            entry(msg, "o") | {"_UID": "123"},
+            entry(msg, "x") | {"_SYSTEMD_UNIT": "claude-build-serial@Other.service"},
+            entry(msg, "s") | {"_SYSTEMD_UNIT": "claude-build-serial@App.scope"},
+            entry(msg, "ok")]
+    poll(watch, rows)
+    assert [a["cursor"] for a in status(watch, capsys)["recent"]] == ["ok"]
 
 
 @pytest.mark.parametrize("found", [[], ["next"], ["c1", "next"], ["c1"]])
@@ -120,9 +140,18 @@ def test_checkpoint_seek_must_find_exact_saved_row(watch, found):
         rows = [json.dumps(entry("notice", pos)) for pos in found]
         return types.SimpleNamespace(returncode=0, stdout="\n".join(rows), stderr="")
     watch.subprocess = types.SimpleNamespace(run=journal)
-    rows, cursor, error = watch.read_new([202], "c1", 90000)
+    rows, cursor, error = watch.read_new(202, "c1", 90000)
     if "c1" not in found:
         assert error and cursor is None and not rows
     else:
         assert not error and cursor == found[-1]
         assert [row["__CURSOR"] for row in rows] == found[1:]
+
+
+def test_previous_owner_alerts_are_hidden_before_and_after_poll(watch, capsys, monkeypatch):
+    poll(watch, [entry(watch.PREFIX + json.dumps(dict(kind="alert", repo="sekond/App", text="B")))])
+    assert status(watch, capsys)["recent"][0]["text"] == "B"
+    monkeypatch.setattr(watch.os, "getuid", lambda: 303)
+    assert not status(watch, capsys)["recent"]
+    poll(watch)
+    assert not status(watch, capsys)["recent"]

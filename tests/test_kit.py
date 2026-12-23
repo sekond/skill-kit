@@ -123,8 +123,6 @@ def test_no_old_build_process_in_skills():
     root = Path(__file__).resolve().parents[1] / "plugins" / "sekond-code" / "skills"
     banned = ("claude-build-setup", "autostart", "ntfy", "build.py", "monitor chat")
     for f in root.glob("*/SKILL.md"):
-        if f.parent.name == "build-monitor":
-            continue
         text = f.read_text(encoding="utf-8")
         for word in banned:
             assert word not in text, f"{f.parent.name} mentions {word}"
@@ -329,7 +327,7 @@ def test_build_monitor_readiness_requires_isolation_and_fresh_coverage():
     ready = text[text.index("## ready?"):]
     assert "--check-launch" in ready and "Build host readiness unconfirmed" in ready
     assert "connected coverage" in ready and "cannot establish readiness" in ready
-    assert "Never suggest running under the owner or a user unit" in ready
+    assert "owner" in ready and "claude-build-serial@" in ready
     hourly = text[text.index("## hourly"):text.index("## Handling a line")]
     assert "--summary --hourly" in hourly, "only the hourly check uses up `morning`"
 

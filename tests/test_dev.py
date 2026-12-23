@@ -111,23 +111,36 @@ def test_unattended_launch_alone_requires_isolation(repo):
     assert route(repo, "low", "Fix footer typo").stdout.strip() == "/issue"
     assert route(repo, "unknown", "Prepare", ready=True).returncode == 0
     assert check().returncode != 0
-    gate.write_text("import sys\nassert sys.argv[1:] == ['check']\n")
-    # A new helper alongside an old operator skill or owner-account loop is incomplete.
+    policy = "OWNER_SERVICE_VERSION = 1\n"
+    gate.write_text(policy + "import sys\nassert sys.argv[1:] == ['check']\n")
+    # A new helper alongside a stale operator skill or unchecked loop is incomplete.
     assert check().returncode != 0
     serial = repo / "scripts/build_serial.py"
     serial.write_text("isolation.require_service()\nsys.exit(run(sys.argv[1]))")
     assert check().returncode != 0
     build = repo / ".claude/skills/build/SKILL.md"
-    updated = build.read_text() + "\npython3 scripts/build_isolation.py check && systemctl start claude-build-serial@<repo>"
+    prepare = "python3 scripts/build_isolation.py prepare '<exact milestone title>' &&\n"
+    updated = (build.read_text() + "\n" + prepare
+               + "python3 scripts/build_isolation.py check && systemctl start claude-build-serial@<repo>")
     build.write_text(updated + "\nsystemd-run --user")
     assert check().returncode != 0
     build.write_text(updated)
     serial.write_text("sys.exit(run(sys.argv[1]))")
     assert check().returncode != 0
     serial.write_text("isolation.require_service()\nsys.exit(run(sys.argv[1]))")
-    gate.write_text("raise SystemExit(4)")
-    assert check().returncode != 0
+    # An older account-based check must never authorize this service.
     gate.write_text("import sys\nassert sys.argv[1:] == ['check']\n")
+    assert check().returncode != 0
+    gate.write_text(policy + "raise SystemExit(4)")
+    assert check().returncode != 0
+    gate.write_text(policy + "import sys\nassert sys.argv[1:] == ['check']\n")
+    for bad in (updated.replace(prepare, ""), updated.replace("<repo>", "AnotherRepo"), updated + " || true",
+                updated + "\nsystemctl --user start claude-build-serial@<repo>",
+                updated + "\nsudo systemctl start claude-build-serial@<repo>",
+                updated + "\npython3 scripts/build_serial.py", updated + "\npython3 -B scripts/build_serial.py"):
+        build.write_text(bad)
+        assert check().returncode != 0, bad
+    build.write_text(updated)
     assert check().returncode == 0
     subprocess.run(["git", "switch", "-q", "-c", "draft"], cwd=repo, check=True)
     assert check().returncode != 0

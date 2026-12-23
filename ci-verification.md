@@ -1,1 +1,1 @@
-Disposable check for #40. This branch is never merged.
+A second documentation-only revision must pass its own required check.

@@ -115,6 +115,21 @@ def test_a_cursor_the_journal_no_longer_knows_is_said_and_replaced(tmp_path: Pat
     assert [l["text"] for l in j.watch(2)] == ["after"]
 
 
+def test_dedicated_account_replays_from_empty_journal_and_handles_notify_failure(tmp_path):
+    import pwd
+    j = Journal(tmp_path)
+    j.env["BUILD_MONITOR_USER"] = "nobody"
+    assert j.watch(2) == []
+    unit = dict(unit="", system_unit="claude-build-serial@App.service", uid=pwd.getpwnam("nobody").pw_uid)
+    j.add(dict(repo="sekond/App", kind="alert", run_id="a"*32, text="blocked"), **unit)
+    j.add("[build] notify command killed after 1 s", **unit)
+    assert [row.get("key") for row in j.watch(2)] == [None, "notification"]
+    assert j.watch(2) == []
+    summary = j.summary()
+    assert summary["monitor"] == "connected" and summary["quiet_min"] is None
+    assert summary["recent"][0]["run_id"] == "a"*32
+
+
 def test_a_journal_that_keeps_failing_raises_one_alert_and_status_waits_owner_wins(tmp_path: Path) -> None:
     j = Journal(tmp_path)
     broken = tmp_path / "broken"

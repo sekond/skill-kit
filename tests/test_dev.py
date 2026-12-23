@@ -99,6 +99,27 @@ def test_new_app_and_preparation_accept_distinct_metadata_job(repo):
     assert result.returncode == 0 and result.stdout.strip() == "Render ready"
 
 
+def test_unattended_launch_alone_requires_isolation(repo):
+    def check():
+        return subprocess.run([sys.executable, "-B", str(ROUTER), "--check-launch"],
+                              cwd=repo, text=True, capture_output=True)
+
+    assert check().returncode != 0
+    gate = repo / "scripts/build_isolation.py"
+    gate.write_text("raise SystemExit(4)")
+    assert route(repo, "unknown", "Plan").stdout.strip() == "/build"
+    assert route(repo, "low", "Fix footer typo").stdout.strip() == "/issue"
+    assert route(repo, "unknown", "Prepare", ready=True).returncode == 0
+    assert check().returncode != 0
+    gate.write_text("import sys\nassert sys.argv[1:] == ['check']\n")
+    assert check().returncode == 0
+    subprocess.run(["git", "switch", "-q", "-c", "draft"], cwd=repo, check=True)
+    assert check().returncode != 0
+    subprocess.run(["git", "switch", "-q", "-c", "main"], cwd=repo, check=True)
+    (repo / ".ship-kit.yml").write_text("build: {}")
+    assert check().returncode != 0
+
+
 def test_cannot_start_issue_or_build_on_pending_preparation_branch(repo):
     (repo / ".ship-kit.yml").write_text("integration_branch: develop\nbuild:\n  required_checks: [test]\n")
     for branch in ("chore/build-ready", "main"):

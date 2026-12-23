@@ -116,6 +116,7 @@ released kit that supports it. Never push the old render or patch a generated wo
 set -e
 python3 ~/repos/ship-kit/sync.py .
 python3 ~/repos/ship-kit/sync.py . --check
+python3 -B "${CLAUDE_SKILL_DIR}/../dev/route.py" --check-render
 python3 "${CLAUDE_SKILL_DIR}/starter.py"
 git add -A
 git commit -m "[chore] adopt ship-kit $(cat ~/repos/ship-kit/VERSION)"
@@ -137,6 +138,11 @@ it as text and follow it to the letter, with the new repo as the working directo
 cat ~/repos/<name>/.claude/skills/build/SKILL.md
 ```
 
+Carry all risks including money, auth, security, stored data, new sources
+and uncertainty into the PRD and issues. Require the current council gate
+for sensitive work. The render check only verifies prerequisites. A new
+project always goes through /build.
+
 Run its steps with `cd ~/repos/<name> &&` in front of every command. The grilling is done,
 so its step 1 reduces to writing `docs/prd/v1.md` from this conversation (`/to-spec` if
 installed). Plan only the first milestone, a walking skeleton whose first issue is the
@@ -144,8 +150,10 @@ installed). Plan only the first milestone, a walking skeleton whose first issue 
 that every other issue depends on via `Blocked by:`. The scaffold extends the existing CI.
 Later milestones are later `/build` runs.
 
-Before printing the gate, require the first PRD's `test` job to pass on its exact head.
-Use `gh pr checks <PR> --watch` and confirm the named successful check on that SHA.
+Mark the first PRD ready for review before checking its metadata. Before printing
+the gate, require both the project job `test` and the separate metadata job
+`ship-kit-issue-link` to pass on its exact head. Use `gh pr checks <PR> --watch`
+and confirm both named jobs succeeded on that SHA.
 Stop on absent, skipped, pending or failed evidence. Print the gate as specified and
 wait for the owner's `go`. Only `/build` starts the run, and one milestone is one run.
 

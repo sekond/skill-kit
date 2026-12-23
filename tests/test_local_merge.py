@@ -34,9 +34,11 @@ def case(tmp_path, monkeypatch):
     git("update-ref", "refs/pull/42/head", head)
 
     state = {
-        "pr": {"number": 42, "state": "open", "draft": False,
+        "pr": {"number": 42, "state": "open", "draft": False, "user": {"id": 9},
                "base": {"repo": {"full_name": REPO}, "ref": "next", "sha": base},
                "head": {"repo": {"full_name": REPO}, "sha": head}},
+        "reviews": [[{"id": 11, "user": {"id": 8, "type": "User"}, "author_association": "MEMBER",
+                      "state": "APPROVED", "commit_id": head}]],
         "checks": [{"id": 32, "app": {"slug": "github-actions"}, "head_sha": head, "name": "test",
                     "status": "completed", "conclusion": "failure", "output": {"annotations_count": 1},
                     "details_url": f"https://github.com/{REPO}/actions/runs/123/job/789"}],
@@ -51,6 +53,8 @@ def case(tmp_path, monkeypatch):
         path = path.removeprefix(f"repos/{REPO}/")
         if path == "pulls/42":
             return state["pr"]
+        if path == "pulls/42/reviews?per_page=100" and args == ("--paginate", "--slurp"):
+            return state["reviews"]
         if path == f"commits/{state['job']['head_sha']}/check-runs?per_page=100":
             return {"total_count": len(state["checks"]), "check_runs": state["checks"]}
         if path == f"commits/{state['job']['head_sha']}/status?per_page=100":
@@ -150,7 +154,8 @@ def test_any_drift_or_incomplete_evidence_stops_before_merge(case, change):
     assert case["writes"] == []
 
 
-@pytest.mark.parametrize("problem", ["auth", "missing", "real failure", "version", "untested base", "direct deploy"])
+@pytest.mark.parametrize("problem", ["auth", "missing", "real failure", "version", "untested base", "direct deploy",
+                                     "mandatory ci", "standalone", "serial"])
 def test_ineligible_fallback(case, problem):
     if problem == "auth":
         case["message"] = "The job was not started because GitHub authentication failed."
@@ -158,9 +163,15 @@ def test_ineligible_fallback(case, problem):
         case["checks"].clear()
     if problem == "real failure":
         case["checks"].append({**case["checks"][0], "conclusion": "cancelled"})
-    if problem in ("version", "untested base", "direct deploy"):
+    if problem in ("version", "untested base", "direct deploy", "mandatory ci", "standalone", "serial"):
         if problem == "direct deploy":
             Path(".ship-kit.yml").write_text("integration_branch: next\nbuild:\n  allow_main_deploy: true\n")
+        elif problem == "mandatory ci":
+            Path(".ship-kit.yml").write_text("integration_branch: next\nbuild:\n  required_checks: [test]\n")
+        elif problem in ("standalone", "serial"):
+            Path("scripts").mkdir()
+            name = "standalone_review.py" if problem == "standalone" else "build_serial.py"
+            (Path("scripts") / name).write_text("# managed")
         else:
             Path("VERSION").write_text("1.2.3")
         git("add", ".")
@@ -168,12 +179,39 @@ def test_ineligible_fallback(case, problem):
         if problem != "untested base":
             case["pr"]["head"]["sha"] = case["checks"][0]["head_sha"] = case["job"]["head_sha"] = git("rev-parse", "HEAD")
             case["statuses"]["sha"] = git("rev-parse", "HEAD")
+            case["reviews"][0][0]["commit_id"] = git("rev-parse", "HEAD")
             git("update-ref", "refs/pull/42/head", git("rev-parse", "HEAD"))
         else:
             case["pr"]["base"]["sha"] = git("rev-parse", "HEAD")
             git("update-ref", "refs/heads/next", git("rev-parse", "HEAD"))
-    with pytest.raises((ValueError, subprocess.CalledProcessError)):
+    reason = "mandatory" if problem in ("mandatory ci", "standalone", "serial") else None
+    with pytest.raises((ValueError, subprocess.CalledProcessError), match=reason):
         prepare()
+    assert case["writes"] == []
+
+
+@pytest.mark.parametrize("problem", ["missing", "stale", "self", "unknown", "bot", "changes", "dismissed", "replaced"])
+def test_current_independent_review_is_bound_to_owner_approval(case, problem):
+    approval = prepare()
+    review = case["reviews"][0][0]
+    if problem == "missing":
+        case["reviews"] = [[]]
+    elif problem == "stale":
+        review["commit_id"] = case["pr"]["base"]["sha"]
+    elif problem == "self":
+        review["user"]["id"] = 9
+    elif problem == "unknown":
+        review["author_association"] = "NONE"
+    elif problem == "bot":
+        review["user"]["type"] = "Bot"
+    elif problem == "changes":
+        case["reviews"].append([dict(review, id=12, state="CHANGES_REQUESTED")])
+    elif problem == "dismissed":
+        review["state"] = "DISMISSED"
+    else:
+        review["id"] = 12
+    with pytest.raises(ValueError):
+        guard.merge(Path("scratch"), approval)
     assert case["writes"] == []
 
 

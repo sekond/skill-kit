@@ -1,6 +1,6 @@
 ---
 name: dev
-description: "Run any development request on a repo under ~/repos from any homeserver session — a feature, an improvement, a fix or a new app. Sizes it first: a small change (fewer than three issues, no new project) goes to ONE /issue session in the repo; a new project or a multi-issue job goes to the repo's /build, up to the owner's go. Use when the user says \"/dev\", \"change X in <app>\", \"add Y to <app>\", \"fix Z in <app>\"."
+description: Use for /dev, fixes, features and new apps under ~/repos. Screen risk first. Send sensitive, uncertain, new-project or large requests to /build. Only clearly low-risk small work may use /issue.
 argument-hint: "<repo> <the request, in a sentence or two>"
 disable-model-invocation: true
 allowed-tools:
@@ -30,7 +30,9 @@ Use the folder's real case from then on (`Wattlas`, not `wattlas`).
 
 - Neither exists: the request is a new app. Say so in one line and follow the `new-app`
   skill of this plugin with the same arguments by reading `cat "${CLAUDE_SKILL_DIR}/../new-app/SKILL.md"`.
-  When following those instructions, run the starter check from the new repo with
+  Screen the request for the risks in step 1 and pass all findings into the first /build.
+  For the new-app render check use `python3 -B "${CLAUDE_SKILL_DIR}/route.py"`
+  with the arguments in step 1. Run the starter check from the new repo with
   `python3 "${CLAUDE_SKILL_DIR}/../new-app/starter.py"`. Stop here.
 - Only on GitHub: `cd ~/repos && gh repo clone sekond/<repo>`.
 - No first word that names a repo: `ls ~/repos` and pick the one the request is about; if
@@ -64,59 +66,54 @@ Then the kits, both read-only (sekond/ship-kit#283):
 python3 ~/repos/skill-kit/kit.py status; echo "skill-kit exit $?"
 ```
 
-- No `.ship-kit.yml` in the repository: kit-status says so (exit 2); that is not a reason to stop, step 2b
-  prepares the repository, after checking the kit checkout itself.
-- No `bin/kit-status` (an older ship-kit checkout): say "ship-kit not checked" and go on; such a checkout
-  is behind its origin, so a repository that needs preparation stops at step 2b's check.
-- ship-kit exit 0: go on. A `next:` line that starts with the kit-update command itself
-  (``next: `…/bin/kit-update <repo>` (pulls the kit, syncs, commits and pushes)``): run exactly that,
-  once, and run kit-status again; exit 0 then: go on. Anything else (a `next:` that starts with other
-  words, such as "release the kit first", "the kit checkout is on …" or "bin/kit-update would skip …",
-  exit 2, a failed kit-update):
-  show its lines and ask the owner whether to go on with the kit the repository has. No: stop here.
-- skill-kit: show any line that is not current, with its `fix:`, and go on; nothing there blocks. A
-  missing build skill means `/build` writes the PRD by hand or the reviewer writes `not checked`. When the
-  `sekond-code` plugin is behind, say that this `/dev` may itself be the older one.
-- Name both outcomes in the report and, for a build, on its gate (`Kits` line). The repository's `/build`
-  runs kit-status again in its step 1: take the answer from here (the owner's choice, or kit-update
-  already run once) instead of asking or updating a second time.
+- A repository without `.ship-kit.yml` needs the preparation in step 2b.
+- Otherwise require ship-kit exit 0. If the suggested `kit-update` opens a sync PR,
+  stop for independent review, clean checks and integration. Restart from step 0
+  after it lands. Stop on errors, a missing check or drift. Do not waive a missing
+  safeguard or use an older kit, even if the owner says `small`.
+- Report skill-kit drift with its fix. If this plugin is stale or cannot be verified,
+  stop and refresh it before routing. Record both kit results on the build gate.
 
-## 1. Size gate
+## 1. Screen risk before sizing
 
-A build costs a milestone's worth of sessions. Decide before anything else:
+Read the request and linked issue. Map the affected modules, routes, tables,
+sources and tests with a read-only Explore agent. Check each of these risks even
+for a single line or one issue. Record the evidence and any uncertainty.
 
-- **Small:** fewer than three issues' worth of work, no new project. One `/issue` session.
-- **Big:** a new project, or a job of three or more issues. The repo's `/build`.
+- `money` covers payments, billing, balances and financial calculations.
+- `auth` and `security` include login, permissions, credentials and access boundaries.
+- `stored-data` includes persistent records, migrations and deletion.
+- `new-source` includes a new feed, import or upstream data provider.
+- Use `unknown` for any doubt, incomplete map or unclear effect.
 
-Map the code the request touches first (an `Explore` agent, read-only: modules, routes, tables,
-tests; file paths and a few lines, no dumps), then decide. State the verdict in one line with
-the reason, for example `Small: one handler and its test, one issue.` The owner can overrule in
-one word: `small` or `build`. Follow the word.
+Any of these requires **/build**. Carry every risk into the PRD and issues.
+A sensitive plan requires the council decision or a specific recorded owner
+exception under /build. Neither `small` nor a generic `go` overrides this.
+New projects also require /build. Only after ruling out all risks use `low`
+and estimate the number of issues. Three or more require /build. A footer
+typo might qualify for /issue. The owner can always escalate to /build.
 
-## 2a. Small: one /issue session
-
-Start no build. File one issue in the repo (`gh issue create -R sekond/<repo>`: what and why,
-the files from the map, acceptance criteria, labels as the repo uses them). Then load the
-repo's `/issue` skill as text and follow it to the letter for that issue, with the repo as
-working directory:
+For a new adoption, prepare the kit in 2b first. From the checked repository
+run the following with the original request, actual affected paths and assessment.
+Use one risk value and omit `--issues` unless low. Quote all values safely.
 
 ```bash
-cat ~/repos/<repo>/.claude/skills/issue/SKILL.md
+python3 -B "${CLAUDE_SKILL_DIR}/route.py" --change '<request>' --area '<paths and effects>' --risk '<risk>' --issues <count>
 ```
 
-Its plan gate and merge rules apply. Report the PR and stop.
+Stop on any error or missing decision. Use /issue only for an explicit `/issue`
+result on a clean, current integration branch. If preparation is pending, follow
+2b through /build. State the decision and reason. Reassess on any scope change.
 
-If the repo has no `.claude/skills/issue/SKILL.md`, it has not adopted ship-kit: say so and offer to
-prepare it as step 2b does (its kit check first). Its `chore/build-ready` PR must land before the issue,
-which branches from the integration branch: show it to the owner with any existing `verify_main`
-failure, the confirmed production safeguards from step 0 and the tested head SHA. On their word and
-green checks merge it (`gh pr merge <n> --squash --match-head-commit <SHA>`), then `git switch <B> && git pull --rebase` (step 0's branch), `cat`
-the now-present `.claude/skills/issue/SKILL.md` and continue with the issue. No check reports at all
-(`gh pr checks <n>` still says "no checks reported" five minutes after the PR opened: Actions disabled or
-refused): tell the owner and stop. The owner declines, the kit check stops it, or the
-PR is not merged: stop, since there is no `/issue` skill to follow.
+## 2a. Low risk and small
 
-## 2b. Big: the repo's /build
+File one issue with `gh issue create -R sekond/<repo>`. Include the request,
+affected files, risk assessment, acceptance criteria and usual labels. Read
+`.claude/skills/issue/SKILL.md` from that repository and follow it including
+its own screen, plan gate, test evidence, fresh independent review and merge
+rules. If it escalates, follow 2b. Never substitute a direct merge.
+
+## 2b. The repo's /build
 
 ### Ready for the build?
 
@@ -129,8 +126,7 @@ test -f scripts/build_serial.py && echo serial-loop
 
 Ready means: `.ship-kit.yml` with three to five `area_labels`, a `build:` block with
 `verify_main`, `try_it` and `required_checks` (the CI job names that must pass), `scripts/build_serial.py`
-present, and the kit settled in step 0 (kit-status at exit 0, or the owner chose to go on with the kit the
-repository has). If anything is missing, prepare the repository first (once per repository); the
+present and a current kit with the risk and review gates checked in step 1. If anything is missing, prepare the repository first (once per repository); the
 preparation settles the kit too.
 
 The preparation renders the kit (`sync.py`): the loop's configuration and the `/build` skill's values
@@ -143,9 +139,7 @@ ls ~/repos/ship-kit/changes | grep -vx README.md
 
 The status must print exactly one line, `## main...origin/main` (on main, nothing behind or ahead, no
 uncommitted or untracked file), and the second command must print nothing (no unreleased changes).
-Otherwise, or when the owner chose in step 0 to keep the repository's kit, do not prepare: say what is
-missing and stop. A repository that already has ship-kit can still take `/issue` sessions; one without
-`.ship-kit.yml` gets nothing until the kit is settled.
+Otherwise stop and report what is missing. Do not fall back to /issue.
 
 - **No `.ship-kit.yml` at all:** read the code for the stack, how it installs, runs and is
   tested, and whether pushes to the integration branch deploy. Write `.ship-kit.yml` as the `new-app` skill
@@ -159,8 +153,24 @@ missing and stop. A repository that already has ship-kit can still take `/issue`
 - Confirm preparation preserves the production safeguards from step 0. Stop on any drift.
 
 ```bash
-cd ~/repos/<repo> && python3 ~/repos/ship-kit/sync.py . && python3 scripts/sync_labels.py
+set -e
+cd ~/repos/<repo>
+python3 ~/repos/ship-kit/sync.py .
+python3 ~/repos/ship-kit/sync.py . --check
+# Repeat the step 1 router here before continuing. Stop if it fails.
+python3 -B "${CLAUDE_SKILL_DIR}/route.py" --change '<request>' --area '<paths and effects>' --risk '<risk>'
+python3 scripts/sync_labels.py
 git switch -c chore/build-ready
+```
+
+For initial generated kit files only, put the following in a PR body file
+outside the checkout. Include the actual sync result. For any behavior change,
+provide `Red:` and `Green:` lines with the failing then passing commands and
+observed results instead of the exception.
+
+```markdown
+## Verification
+Not applicable: Initial generated kit files only
 ```
 
 Then, in a separate Bash call:
@@ -168,11 +178,12 @@ Then, in a separate Bash call:
 ```bash
 cd ~/repos/<repo> && git add -A && git commit -m "[chore] prepare for the build (ship-kit $(cat ~/repos/ship-kit/VERSION))"
 git push -u origin chore/build-ready
-gh pr create --fill --base "$(python3 -c "import yaml; print((yaml.safe_load(open('.ship-kit.yml')) or {}).get('integration_branch') or 'main')")" --label chore,no-changelog,no-issue
+gh pr create --title "[chore] Prepare for the build" --body-file '<body file>' --base "$(python3 -c "import yaml; print((yaml.safe_load(open('.ship-kit.yml')) or {}).get('integration_branch') or 'main')")" --label chore,no-changelog,no-issue
 ```
 
 Run `verify_main` once on the integration branch. If it is red before any change, that is the first issue:
-say so in the gate. The preparation PR is merged at the gate together with the PRD; name it there.
+say so in the gate. Name the preparation PR at the gate. Require independent review, successful required
+checks and owner approval on the exact revision before integration.
 
 ### Run /build
 
@@ -188,6 +199,6 @@ PR if there is one. Wait for the owner's `go`. Nothing else starts the build.
 
 ## 3. Report
 
-Small: the PR. Big: the plan (milestone, number of issues), the milestones page
+For /issue report the PR. For /build report the plan (milestone, number of issues), the milestones page
 `https://github.com/sekond/<repo>/milestones`, and how to follow the run (`/sekond-code:build-status <repo>`).
 The `/build` session reports the end of the run itself. Then stop.

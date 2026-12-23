@@ -23,7 +23,12 @@ hooks. Stop for any of the following.
   failed job, or anything except a confirmed billing refusal on every red check.
 - A fork, draft, promotion, release, version change, production trigger, plugin distribution
   or unknown effect of landing the PR. Confirm the integration push is non-production.
-- A missing independent review or required authorization. Obtain it before continuing.
+- Either revision includes ship-kit's standalone reviewer, serial loop or mandatory
+  CI jobs. Use the project's normal checks and review. A billing refusal cannot
+  waive these requirements.
+- A missing independent review or required authorization. Require a GitHub approval
+  on this exact head from a human owner, member or collaborator other than the
+  PR author, with no outstanding change requests. Obtain it before continuing.
 
 ## 2. Capture and test one candidate
 
@@ -61,7 +66,7 @@ For example, after actually running a single job:
 ```
 
 Run `python3 "${CLAUDE_SKILL_DIR}/guard.py" report <scratch>`. Check that the printed
-repository, PR, target, base SHA, tested head SHA and tree match the original record
+repository, PR, target, base SHA, tested head SHA, review IDs and tree match the original record
 and every job has direct evidence. Post that evidence and billing refusal in one PR
 comment (`gh pr comment <N> -R <owner/repo> --body-file <file>`). Show the same report
 to the owner and request its exact `merge <code>` line in chat.

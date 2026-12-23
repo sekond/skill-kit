@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.3 — 2026-12-23
+
+- Screen risk before sizing in `/dev`. Route sensitive or uncertain work to `/build`, check the rendered gates before handoff and require independent approval for eligible local billing exceptions (#46).
+- Match `/build-status` to the current systemd invocation and a single run-marked summary on the exact tracking issue. Report unconfirmed results for interrupted retries and incomplete evidence (#47).
+
 ## 0.12.2 — 2026-12-23
 
 - Bind local billing fallback to owner-approved checks, PR, base, head and tree. Verify the resulting squash commit and leave deployments to `/ship` (#43).

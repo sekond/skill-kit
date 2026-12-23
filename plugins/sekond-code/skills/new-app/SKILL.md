@@ -116,6 +116,7 @@ released kit that supports it. Never push the old render or patch a generated wo
 set -e
 python3 ~/repos/ship-kit/sync.py .
 python3 ~/repos/ship-kit/sync.py . --check
+python3 -B "${CLAUDE_SKILL_DIR}/../dev/route.py" --change '<request>' --area '<new project>' --risk unknown
 python3 "${CLAUDE_SKILL_DIR}/starter.py"
 git add -A
 git commit -m "[chore] adopt ship-kit $(cat ~/repos/ship-kit/VERSION)"
@@ -136,6 +137,10 @@ it as text and follow it to the letter, with the new repo as the working directo
 ```bash
 cat ~/repos/<name>/.claude/skills/build/SKILL.md
 ```
+
+Carry all risks including money, auth, security, stored data, new sources
+and uncertainty into the PRD and issues. Require the current council gate
+for sensitive work. Stop if the render check did not return /build.
 
 Run its steps with `cd ~/repos/<name> &&` in front of every command. The grilling is done,
 so its step 1 reduces to writing `docs/prd/v1.md` from this conversation (`/to-spec` if

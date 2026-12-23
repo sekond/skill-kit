@@ -57,6 +57,33 @@ def billing_jobs(repo, head):
     return refused
 
 
+def independent_review(repo, number, head, author):
+    """Keep each reviewer's latest decision across the chronological review pages."""
+    pages = api(f"repos/{repo}/pulls/{number}/reviews?per_page=100", "--paginate", "--slurp")
+    require(isinstance(pages, list) and all(isinstance(page, list) for page in pages),
+            "Incomplete review listing")
+    decisions = {}
+    seen = set()
+    require(type(author) is int and author > 0, "Missing author")
+    for page in pages:
+        for review in page:
+            rid, state = review["id"], review["state"]
+            require(type(rid) is int and rid > 0 and rid not in seen, "Ambiguous review")
+            seen.add(rid)
+            if state == "COMMENTED":
+                continue
+            require(state in {"APPROVED", "CHANGES_REQUESTED", "DISMISSED"}, "Unknown or pending review")
+            uid = review["user"]["id"]
+            require(type(uid) is int and uid > 0, "Unknown reviewer")
+            decisions[uid] = review
+    require(all(row["state"] != "CHANGES_REQUESTED" for row in decisions.values()), "Changes requested")
+    approvals = {uid: row["id"] for uid, row in decisions.items()
+                 if row["state"] == "APPROVED" and row["commit_id"] == head and uid != author
+                 and row["user"]["type"] == "User" and row["author_association"] in {"MEMBER", "COLLABORATOR", "OWNER"}}
+    require(approvals, "Missing current independent approval")
+    return {str(uid): rid for uid, rid in approvals.items()}
+
+
 def snapshot(repo, number, target):
     require(re.fullmatch(r"[\w.-]+/[\w.-]+", repo) and number > 0, "Invalid repository or PR")
     pr = api(f"repos/{repo}/pulls/{number}")
@@ -65,7 +92,8 @@ def snapshot(repo, number, target):
             and base["repo"]["full_name"] == head["repo"]["full_name"] == repo
             and base["ref"] == target, "Wrong repository, PR or target, draft, closed PR or fork")
     require(all(re.fullmatch("[0-9a-f]{40}", side["sha"]) for side in (base, head)), "Invalid commit")
-    return dict(repo=repo, number=number, target=target, base=base["sha"], head=head["sha"])
+    reviews = independent_review(repo, number, head["sha"], pr["user"]["id"])
+    return dict(repo=repo, number=number, target=target, base=base["sha"], head=head["sha"], reviews=reviews)
 
 
 def check_origin(c):
@@ -84,9 +112,12 @@ def prepare(scratch, repo, number, target):
     require(not run("git", "diff", "--name-only", c["base"], c["head"], "--", "VERSION"),
             "VERSION changed. Use /ship")
     for sha in (c["base"], c["head"]):
+        require(not run("git", "ls-tree", "--name-only", sha, "--", "scripts/standalone_review.py",
+                        "scripts/build_serial.py"), "Use the mandatory ship-kit checks and review")
         if run("git", "ls-tree", "--name-only", sha, "--", ".ship-kit.yml"):
             import yaml
             config = yaml.safe_load(run("git", "show", f"{sha}:.ship-kit.yml"))
+            require(not config.get("build", {}).get("required_checks"), "Cannot replace mandatory CI")
             require(config.get("integration_branch", "main") == target
                     and not (target == "main" and config.get("deploy_workflow"))
                     and config.get("build", {}).get("allow_main_deploy", False) is False,

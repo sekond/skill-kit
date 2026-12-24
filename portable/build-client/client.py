@@ -84,6 +84,11 @@ def proposal(answer, milestone):
     return answer
 
 
+def verified_status(name, number, *, recovering=False):
+    from build_status import routed_report
+    return routed_report(Path.cwd(), int(number), lambda: request([name, "status", number]), recovering=recovering)
+
+
 def run(tokens):
     command(tokens)
     trusted_controller()
@@ -91,13 +96,12 @@ def run(tokens):
     if action in ("plan", "preview", "verify"):
         return proposal(request(tokens), number)
     if action == "status":
-        from build_status import routed_report
-        return routed_report(Path.cwd(), int(number), lambda: request(tokens))
+        return verified_status(name, number)
     current = proposal(request([name, "verify", number]), number)
     if current["approval"] != options[1]:
         raise ValueError("Stale approval")
     if action == "recover":
-        status = request([name, "status", number])
+        status = verified_status(name, number, recovering=True)
         if (status["run"] != options[3] or status["approval"] != options[1]
                 or status["repo"] != current["plan"]["repo"] or status["phase"] in ("hold", "completed")):
             raise ValueError("Recovery target changed")

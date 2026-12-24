@@ -112,7 +112,26 @@ def routed_events(data):
     return events
 
 
-def routed_summary(data, number):
+def summary_body(number, run, events):
+    """Reconstruct ship-kit build_remote.summary from the events before completion."""
+    counts, results, providers = {}, {}, {}
+    for event in events:
+        issue = event["issue"]
+        counts[issue] = max(counts.get(issue, 0), event["attempt"] or 0)
+        if event["outcome"] in ("merged", "blocked", "held", "failed", "interrupted", "waiting"):
+            results[issue] = event["outcome"]
+        if event["provider"] in ("claude", "codex") and event["role"] in ("implementation", "review"):
+            providers.setdefault(issue, {})[event["role"]] = event["provider"]
+    lines = [f"### Build summary for milestone {number}", f"<!-- build-run: {run} -->", "",
+             f"{len(events)} recorded events across {len(counts)} issues."]
+    for issue, attempts in counts.items():
+        used = providers.get(issue, {})
+        lines.append(f"- #{issue} · {results.get(issue, 'unconfirmed')} · {attempts} attempts"
+                     f" · worker {used.get('implementation', 'unknown')} · review {used.get('review', 'unknown')}")
+    return "\n".join(lines)
+
+
+def routed_summary(data, number, events):
     repo = data["repo"]
     link = re.fullmatch(r"https://github\.com/" + re.escape(repo) + r"/issues/([1-9]\d*)#issuecomment-([1-9]\d*)",
                         data["summary"] or "")
@@ -129,14 +148,13 @@ def routed_summary(data, number):
             or any(c["issue_url"] != issue["url"] for c in rows) or len({c["id"] for c in rows}) != len(rows)):
         raise ValueError("Incomplete tracking evidence")
     marker = f"<!-- build-run: {data['run']} -->"
-    comment, = [c for c in rows if marker in c["body"].splitlines()]
-    if (comment["id"] != int(link[2]) or comment["html_url"] != data["summary"]
-            or comment["body"].count("<!-- build-run:") != 1
-            or comment["body"].splitlines()[0] != f"### Build summary for milestone {number}"):
+    comment, = [c for c in rows if marker in c["body"]]
+    if (not events or comment["id"] != int(link[2]) or comment["html_url"] != data["summary"]
+            or comment["body"] != summary_body(number, data["run"], events)):
         raise ValueError("Summary mismatch")
 
 
-def routed_report(root, number, read_status):
+def routed_report(root, number, read_status, *, recovering=False):
     """No cursor, reminder or service writes. Never echo journal or GitHub content."""
     data = read_status()
     if (data.keys() != {"version", "repo", "run", "invocation", "approval", "phase", "events", "summary"}
@@ -153,13 +171,23 @@ def routed_report(root, number, read_status):
     states = ("inactive", "failed") if phase in ("waiting", "hold") else ("active",)
     if phase == "completed":
         states = ("inactive",)
+
+    def pending():
+        return any(os.path.lexists(root / ".build" / path) for path in ("pending-run", "route-intent"))
+
+    if recovering:
+        # A crash can leave a nonterminal phase. Only the owner can reconcile its marker.
+        if phase in ("hold", "completed") or pending():
+            raise ValueError("Recovery requires a reconciled, resumable run")
+        states = ("inactive", "failed")
     if latest_invocation(root, expected_states=states) != data["invocation"]:
         raise ValueError("Stale invocation")
     if phase == "completed":
-        routed_summary(data, number)
+        routed_summary(data, number, events[:-1])
     elif data["summary"] is not None:
         raise ValueError("Premature summary")
-    if read_status() != data or latest_invocation(root, expected_states=states) != data["invocation"]:
+    if (read_status() != data or latest_invocation(root, expected_states=states) != data["invocation"]
+            or recovering and pending()):
         raise ValueError("Attempt changed")
     return dict(data, events=events, monitor="unknown", next=actions.get(phase, "Inspect status again. Do not restart."))
 

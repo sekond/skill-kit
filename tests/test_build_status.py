@@ -8,6 +8,7 @@ import sys
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "plugins/sekond-code/skills/build-status"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "portable/build-client"))
 
 SERVICE = "claude-build-serial@App.service"
 RUN, UNIT = "a" * 32, "b" * 32
@@ -217,19 +218,32 @@ def test_routed_status_offline_switch_and_unknown_usage(snapshot, phase):
 
 
 @pytest.mark.parametrize("problem", [None, "prior", "missing", "duplicate-final", "forged", "service",
-                                     "rotation", "other-run", "bad-url", "secret", "unknown", "changed"])
+                                     "rotation", "other-run", "bad-url", "secret", "unknown", "changed",
+                                     "edited", "wrong-count", "wrong-provider", "extra-line"])
 def test_routed_status_matches_one_final_summary_and_journal(snapshot, problem):
-    data = routed(("active", "merge", "completed"))
+    data = routed(("active", "merge", "prepare", "completed"))
+    for index, changes in enumerate([{}, {"role": "review"}, {"role": None, "outcome": "merged", "attempt": 2}]):
+        data["events"][index].update(changes)
+        data["events"][index]["id"] = event_id(index, data["events"][index])
     comment = snapshot["pages"][1][0]
-    comment.update(body=f"### Build summary for milestone 7\n<!-- build-run: {RUN} -->\nSECRET",
-                   html_url=data["summary"])
+    header = f"### Build summary for milestone 7\n<!-- build-run: {RUN} -->\n\n"
+    comment.update(body=header + "3 recorded events across 1 issues.\n"
+                   "- #9 · merged · 2 attempts · worker claude · review codex", html_url=data["summary"])
+    if problem == "edited":
+        comment["body"] = header + "0 recorded events across 0 issues.\nFailure"
+    if problem == "wrong-count":
+        comment["body"] = comment["body"].replace("3 recorded", "4 recorded")
+    if problem == "wrong-provider":
+        comment["body"] = comment["body"].replace("worker claude", "worker codex")
+    if problem == "extra-line":
+        comment["body"] += "\nSECRET"
     if problem == "prior":
         comment["body"] = comment["body"].replace(RUN, "0"*32)
     if problem == "missing":
         del data["events"][1]
     if problem == "duplicate-final":
         ev = data["events"][-1].copy()
-        ev["id"] = event_id(3, ev)
+        ev["id"] = event_id(4, ev)
         data["events"].append(ev)
     if problem == "forged":
         snapshot["system"]["_UID"] = "501"
@@ -255,3 +269,53 @@ def test_routed_status_matches_one_final_summary_and_journal(snapshot, problem):
         report = read_routed(snapshot, data)
         assert report["summary"] == data["summary"] and "SECRET" not in str(report)
         assert sum(row["phase"] == "completed" for row in report["events"]) == 1
+
+
+@pytest.mark.parametrize("name", ["claude", "codex"])
+@pytest.mark.parametrize("case", ["waiting", "reconciled", "pending", "pending-late", "intent", "active",
+                                  "stale", "stale-late", "wrong-run", "hold", "damaged"])
+def test_recovery_rechecks_journal_and_complete_status(snapshot, monkeypatch, name, case):
+    import client
+    root = snapshot["record"].parent.parent
+    monkeypatch.chdir(root)
+    monkeypatch.setattr(client, "trusted_controller", lambda: None)
+    data = routed(("active", "hold" if case == "hold" else "push" if case in ("reconciled", "active") else "waiting"))
+    monkeypatch.setattr(client, "proposal", lambda response, number: response)
+    marker = root / ".build/pending-run"
+    if case in ("pending", "reconciled"):
+        marker.write_text(RUN)
+    if case == "reconciled":
+        marker.unlink()  # owner completed the controller's reconciliation procedure
+        snapshot["active"] = "failed"
+    if case == "intent":
+        (root / ".build/route-intent").write_text("prior launch")
+    if case == "active":
+        snapshot["active"] = "active"
+    if case == "stale":
+        snapshot["system"]["INVOCATION_ID"] = "9"*32
+    if case == "damaged":
+        data["events"][0]["id"] = "0"*64
+    calls = []
+
+    def request(tokens):
+        calls.append(tokens[1])
+        if tokens[1] == "verify":
+            return dict(approval=data["approval"], plan=dict(repo=data["repo"]))
+        if tokens[1] == "status":
+            if calls.count("status") == 2:
+                if case == "pending-late":
+                    marker.write_text(RUN)
+                if case == "stale-late":
+                    snapshot["system"]["INVOCATION_ID"] = "9"*32
+            return data
+        return dict(version=1, repo=data["repo"], approval=data["approval"], phase="starting", run=RUN)
+
+    monkeypatch.setattr(client, "request", request)
+    args = [name, "recover", "7", "--approval", data["approval"], "--run", "e"*32 if case == "wrong-run" else RUN]
+    if case in ("waiting", "reconciled"):
+        assert client.run(args)["run"] == RUN
+        assert calls == ["verify", "status", "status", "recover"]
+    else:
+        with pytest.raises(ValueError):
+            client.run(args)
+        assert "recover" not in calls

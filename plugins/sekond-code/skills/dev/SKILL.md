@@ -87,8 +87,10 @@ for a single line or one issue. Record the evidence and any uncertainty.
 - Use `unknown` for any doubt, incomplete map or unclear effect.
 
 Any of these requires **/build**. Carry every risk into the PRD and issues.
-A sensitive plan requires the council decision or a specific recorded owner
-exception under /build. Neither `small` nor a generic `go` overrides this.
+For sensitive plans /build must attempt the council review. If the kit records
+`unavailable`, disclose the outage and continue without council review.
+Pending requests, partial results and REVISE stay with /build for resolution.
+Never treat a pending review as an outage. Keep the owner's plan approval.
 New projects also require /build. Only after ruling out all risks use `low`
 and estimate the number of issues. Three or more require /build. A footer
 typo might qualify for /issue. The owner can always escalate to /build.

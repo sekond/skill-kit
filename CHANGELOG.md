@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.6 — 2026-12-24
+
+- Continue to plan approval when /build records a council outage. Keep pending reviews and objections visible until resolved.
+
 ## 0.12.5 — 2026-12-23
 
 - Require the root-managed serial service running as the logged-in owner. Reject older launch checks and fallback commands.

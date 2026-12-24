@@ -507,6 +507,22 @@ def test_portable_rejects_mixed_client_conventions(shared, file, change, tmp_pat
     assert kit.main(["portable", "--output", str(tmp_path / "out")]) == 1
 
 
+@pytest.mark.parametrize("file", ["SKILL.md", "codex.md"])
+@pytest.mark.parametrize("instruction", [
+    "Use the `Monitor` tool.", "Use the `Agent` tool.", "Use **Read** tool.",
+    "Call __Grep__(pattern).", "Invoke `Edit`.", "Run TaskUpdate(...).",
+    "Call TaskGet(1).", "Use TaskList().", "Run TaskStop(...).",
+])
+def test_portable_rejects_claude_tools_in_plain_or_formatted_text(tmp_path, monkeypatch, file, instruction):
+    source = tmp_path / "portable/build-guide"
+    shutil.copytree(kit.KIT / "portable/build-guide", source)
+    monkeypatch.setattr(kit, "KIT", tmp_path)
+    with (source / file).open("a", encoding="utf-8") as f:
+        f.write(instruction + "\n")
+    with pytest.raises(ValueError, match="Claude tools"):
+        kit.render_portable("build-guide")
+
+
 @pytest.mark.parametrize("name", ["build-guide", "build", "ship", "../escape"])
 def test_portable_rejects_duplicate_reserved_and_unsafe_names(shared, name, tmp_path):
     text = kit.CATALOG_YML.read_text(encoding="utf-8")

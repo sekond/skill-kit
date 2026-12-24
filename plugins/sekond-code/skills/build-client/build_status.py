@@ -87,7 +87,9 @@ def routed_events(data):
                 or not IDENTITY.fullmatch(row["invocation"]) or row["phase"] not in PHASES
                 or row["version"] != 1 or type(row["version"]) is not int
                 or row["role"] not in (None, "implementation", "review", "planning", "advice")
-                or row["provider"] not in (None, "claude", "codex") or row["outcome"] not in OUTCOMES
+                or row["provider"] not in (None, "claude", "codex")
+                or (row["outcome"] not in OUTCOMES and not (
+                    row["role"] == "advice" and row["outcome"] in ("recommend", "reject", "council_unavailable")))
                 or row["reason"] not in (None, "preferred", "fallback", "rank", "same_provider_fresh", "cross_provider")
                 or row["ci"] not in (None, "green", "red", "pending", "ambiguous", "unknown")
                 or row["checkpoint"] is not None and not re.fullmatch("(?:[0-9a-f]{40}|[0-9a-f]{64})", row["checkpoint"])

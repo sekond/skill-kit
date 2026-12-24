@@ -48,7 +48,7 @@ Both clients use the same rules. See [local setup](README.md#portable-skills).
 
 | Skill | Claude Code | Codex | SHA-256 of both outputs |
 |---|---|---|---|
-| `build-client` | `plugins/sekond-code/skills/build-client/SKILL.md` | `.agents/skills/build-client/SKILL.md` | `91c2c43fa664b7f513c52fd83f591455a1b3aa929dcef9298cfdeb70789bb5a9` |
+| `build-client` | `plugins/sekond-code/skills/build-client/SKILL.md` | `.agents/skills/build-client/SKILL.md` | `ada0d4846913f012b7b54aadc6e84a07cf2bbdddc5f94f4ce22085f2019324e2` |
 | `build-guide` | `plugins/sekond-code/skills/build-guide/SKILL.md` | `.agents/skills/build-guide/SKILL.md` | `6a6685e41774a7c4c96deae589a6796e45ba7a2d286f64e3d89d1d8eb6a17f76` |
 
 ## Skills and plugins the kit does not own

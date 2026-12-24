@@ -122,6 +122,18 @@ def decode(entry: dict) -> dict | None:
             raise ValueError("invalid monitor event")
         if rec["repo"] != repo:
             raise ValueError("repository does not match the journal unit")
+        # A routed alert is a pointer. Only a separate status read can confirm the result.
+        if "event_id" in rec:
+            if (not re.fullmatch("[0-9a-f]{64}", rec["event_id"])
+                    or not re.fullmatch("[0-9a-f]{32}", rec.get("run_id", ""))
+                    or not re.fullmatch("[0-9a-f]{32}", entry.get("_SYSTEMD_INVOCATION_ID", ""))):
+                raise ValueError("invalid routed alert")
+            milestone = rec.get("milestone")
+            rec = dict(repo=repo, kind="alert", severity="critical", waits_owner=True,
+                       run_id=rec["run_id"], event_id=rec["event_id"],
+                       text="Routed build changed. Check the current run with build-client status.")
+            if isinstance(milestone, str) and re.fullmatch("[1-9][0-9]*", milestone):
+                rec["milestone"] = milestone
     elif msg.startswith("[build] notify command "):
         # Hook stderr can contain private material. Never relay it.
         rec = dict(kind="alert", repo=repo, severity="critical",
@@ -151,18 +163,19 @@ def follow(poll: float = 5) -> int:
         try:
             entries, new, error = read_new(uid, cursor, since)
         except (OSError, subprocess.TimeoutExpired) as e:
-            entries, new, error = [], cursor, str(e)[:300]
+            entries, new, error = [], cursor, "poll failed"
         if error:
             failures += 1
             if cursor and new is None:
                 save("gap.json", {"t": started, "reason": "journal cursor lost"})
                 emit({"kind": "watch", "severity": "routine",
-                      "text": f"the journal refused where the watch stopped ({error}); replaying from the last poll, "
+                      "text": "the journal refused where the watch stopped, replaying from the last poll, "
                               "lines in between may be missed"})
             elif failures == 2 and not failure_told:
                 failure_told = True
+                reason = "insufficient permissions" if "insufficient permissions" in error.lower() else "poll failed"
                 emit({"kind": "alert", "key": "watch", "severity": "critical", "waits_owner": True,
-                      "text": f"the watch cannot read the builds' journal: {error}",
+                      "text": f"the watch cannot read the builds' journal ({reason})",
                       "command": f"journalctl _UID={uid} -n 5"})
         else:
             if failure_told:
@@ -183,9 +196,11 @@ def follow(poll: float = 5) -> int:
             if rec["kind"] == "alert":
                 cutoff = time.time() - RECENT_H * 3600
                 kept = [a for a in load(f"owner-{os.getuid()}-recent.json", []) if is_alert(a) and a["t"] >= cutoff]
-                if any(a.get("cursor") == entry["__CURSOR"] for a in kept):
+                if any(a.get("cursor") == entry["__CURSOR"] or
+                       ("event_id" in rec and a.get("event_id") == rec["event_id"]) for a in kept):
                     continue
-                fields = ("repo", "text", "url", "issue", "milestone", "waits_owner", "key", "run_id", "invocation_id")
+                fields = ("repo", "text", "url", "issue", "milestone", "waits_owner", "key", "run_id",
+                          "invocation_id", "event_id")
                 kept.append({k: rec[k] for k in fields if k in rec} | {"t": at, "cursor": entry["__CURSOR"]})
                 # A closed Monitor pipe must leave the line eligible for replay.
                 if time.time() - at <= STALE_MIN * 60:
@@ -201,5 +216,17 @@ def follow(poll: float = 5) -> int:
         time.sleep(poll)
 
 
+def watch_once():
+    """Only one session may advance the owner's durable cursor."""
+    import fcntl
+    STATE.mkdir(parents=True, exist_ok=True)
+    with (STATE / f"owner-{os.getuid()}.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            sys.exit("A watcher is already running. Inspect --summary in this session.")
+        return follow()
+
+
 if __name__ == "__main__":
-    sys.exit(summary("--hourly" in sys.argv[1:]) if "--summary" in sys.argv[1:] else follow())
+    sys.exit(summary("--hourly" in sys.argv[1:]) if "--summary" in sys.argv[1:] else watch_once())

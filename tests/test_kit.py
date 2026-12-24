@@ -432,6 +432,9 @@ def test_portable_codex_install_keeps_unrelated_files_and_refuses_existing_skill
     expected = before.copy()
     for name in kit.load_catalog()["portable"]:
         expected[f".agents/skills/{name}/SKILL.md"] = kit.render_portable(name)[1].encode()
+    for helper in ("client.py", "build_status.py"):
+        expected[f".agents/skills/build-client/{helper}"] = (
+            kit.PLUGIN_SKILLS / "build-client" / helper).read_text(encoding="utf-8").encode()
     assert files(tmp_path) == expected
     assert kit.main(args) == 1
     assert files(tmp_path) == expected
@@ -511,6 +514,7 @@ def test_portable_rejects_mixed_client_conventions(shared, file, change, tmp_pat
 @pytest.mark.parametrize("instruction", [
     "Use the `Monitor` tool.", "Use the `Agent` tool.", "Use **Read** tool.",
     "Call __Grep__(pattern).", "Invoke `Edit`.", "Run TaskUpdate(...).",
+    "Use the [Monitor](tools.md) tool.", "Use the [Agent][tools] tool.",
     "Call TaskGet(1).", "Use TaskList().", "Run TaskStop(...).",
 ])
 def test_portable_rejects_claude_tools_in_plain_or_formatted_text(tmp_path, monkeypatch, file, instruction):
@@ -538,3 +542,12 @@ def test_portable_rejects_conflicting_plugin_and_changed_generated_file(shared):
     assert kit.cmd_catalog(check=True) == 1
     write_skill(kit.UNIVERSAL, "build-guide", "description: A duplicate.\n")
     assert kit.main(["portable", "--output", str(shared.parent.parent / "out")]) == 1
+
+
+@pytest.mark.parametrize("helper", ["client.py", "build_status.py"])
+def test_portable_client_helper_drift_blocks_install(shared, helper, tmp_path):
+    path = kit.PLUGIN_SKILLS / "build-client" / helper
+    with path.open("a", encoding="utf-8") as f:
+        f.write("# changed\n")
+    assert kit.main(["portable", "--codex-repo", str(tmp_path)]) == 1
+    assert not (tmp_path / ".agents").exists()

@@ -8,8 +8,6 @@ allowed-tools:
   - Bash(gh issue view*)
   - Bash(gh pr checks*)
   - Monitor
-  - mcp__claude-code-remote__list_triggers
-  - mcp__claude-code-remote__create_trigger
 ---
 
 # Build monitor: $ARGUMENTS
@@ -42,13 +40,10 @@ channel of sekond/ship-kit#159).
    the last poll time. A coverage gap can remain after replay.
 2. Keep it armed. When the Monitor expires, arm it again with the same call, and say nothing
    unless the expiry notice shows an error.
-3. Make sure an hourly scheduled task is bound to this chat (the remote scheduled task, not
-   `CronCreate`, which dies with the session): list the scheduled tasks; if none is named
-   `build monitor: hourly check`, create one bound to this session with cron
-   `CRON_TZ=Europe/Berlin 3 * * * *` and the prompt `/sekond-code:build-monitor hourly`.
-   Create it once only.
+3. Keep alerts in this session. Never create a scheduled task. Extended
+   wake-up and cost validation are tracked separately in sekond/ship-kit#160.
 4. Run `python3 ${CLAUDE_SKILL_DIR}/watch.py --summary` and report coverage.
-   If arming, scheduling or reading fails, say which part failed.
+   If arming or reading fails, say which part failed.
 
 ## Coverage on every check
 
@@ -74,6 +69,12 @@ and run ends of the last day) in one message, oldest first, each with its link.
 Otherwise stay quiet unless something is wrong.
 
 ## Handling a line
+
+Routed alerts carry an `event_id`. Use the owner's existing watcher and
+cursor across handoffs. Check `/sekond-code:build-client status N` in the
+trusted checkout and match the run and invocation before reporting. Never
+infer a final result from the alert. If the milestone cannot be identified
+or evidence is incomplete, report an unconfirmed update and stop.
 
 Each event is `ship-kit-monitor {json}` with `repo`, `kind`, `severity`, `text`, and maybe
 `milestone`, `issue`, `pr`, `url`, `key`, `command`, `waits_owner`, `refs`, `run_id` or
@@ -111,7 +112,7 @@ Require the root-managed `claude-build-serial@<repo>.service` with the
 logged-in owner and this checkout. Never use a user unit, direct execution,
 sudo, another account or a second login.
 
-Also require a live Monitor, a functioning hourly schedule and a fresh
+Also require a live Monitor and a fresh
 `--summary` with connected coverage. List gaps and notification failures.
 Withhold readiness for unresolved problems. Silence cannot establish readiness.
 Report readiness only after all checks pass. Never start a build here.

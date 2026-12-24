@@ -59,14 +59,42 @@ python3 kit.py catalog --check
 When editing a shared skill, stage the outputs and review the diff. Copy only its generated Claude
 `SKILL.md` into the matching plugin directory in this checkout, then run `python3 kit.py catalog`.
 Commit the sources, generated Claude file and catalog together. Lint checks the Claude file against
-the renderer. The catalog records SHA-256 over both UTF-8 outputs in Claude then Codex order, separated
-by one zero byte. A change to either wrapper or the rules requires a fresh catalog.
+the renderer. The catalog records SHA-256 over the UTF-8 Claude and Codex instructions, then any shared
+helpers in manifest order, separated by zero bytes. For `build-client`, refresh the staged helper files
+too. Edit `client.py` under `portable/build-client` and `build_status.py` under the `build-status` plugin
+skill. Both clients get identical copies. A change to a helper, wrapper or rule requires a fresh catalog.
 
 To update or roll back Codex, compare the installed files with a fresh preview of the installed
 revision. Move only matching generated folders to a backup outside discovery. Resolve any local edits
 before proceeding. Run the desired revision's installer or leave the folders backed up for Claude-only
 use. Restart the client. For Claude, revert the corresponding change through the usual PR process.
 Keep active builds on their approved controller and reconcile them before changing versions.
+
+## Routed builds
+
+Version 0.14.0 adds `/sekond-code:build-client` in Claude Code and `$build-client` in Codex.
+Use these only from an owner-trusted integration checkout with routing enabled, controller v1
+at `scripts/build_client.py` and a compatible v3 approval workflow. Verify the installed helper
+against the reviewed kit before use. Never run project code from a proposed change.
+Project-specific `/build` stays with ship-kit.
+
+| Action | Claude Code | Codex |
+|---|---|---|
+| Read-only preview | `/sekond-code:build-client preview 7 --prefer codex` | `$build-client preview 7 --prefer codex` |
+| Plan | `/sekond-code:build-client plan 7 --only claude --challenge` | `$build-client plan 7 --only claude --challenge` |
+| Inspect approval | `/sekond-code:build-client verify 7` | `$build-client verify 7` |
+| Approved start | `/sekond-code:build-client start 7 --approval DIGEST` | `$build-client start 7 --approval DIGEST` |
+| Read status | `/sekond-code:build-client status 7` | `$build-client status 7` |
+| Approved recovery | `/sekond-code:build-client recover 7 --approval DIGEST --run RUN` | `$build-client recover 7 --approval DIGEST --run RUN` |
+
+Use the exact approved 64-character digest and the current 32-character run ID. The client
+forwards validated tokens to the controller using a subprocess argument list. A digest identifies a
+proposal. Only explicit owner consent, current controller evidence and the approved ref authorize work.
+Review the model routes and input boundaries per role, risk and checks for every issue. An
+unconfirmed start requires inspection before any retry. Status reads neither arm the watcher nor
+consume reminders. A null metric means unknown. A missing or mismatched journal or GitHub result
+leaves completion unconfirmed. Keep alerts in the current session. Extended wake-up and cost
+validation remain in [ship-kit #160](https://github.com/sekond/ship-kit/issues/160).
 
 ## Constraints on `plugins/sekond`
 

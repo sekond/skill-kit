@@ -238,7 +238,17 @@ CLAUDE_ONLY = re.compile(
     r"EnterPlanMode|ExitPlanMode|MultiEdit|NotebookEdit)(?![A-Za-z0-9])|"
     # Ordinary verbs such as Read are fine in prose, but reject formatted tool names and calls.
     r"(?<![A-Za-z0-9])(?:Read|Write|Edit|Glob|Grep|Skill|Agent|Task|Monitor)"
-    r"(?:[`*_~]+(?![A-Za-z0-9])|\s*(?:\(|tool\b))", re.M)
+    r"(?:\](?:\(|\[)|[`*_~]+(?![A-Za-z0-9])|\s*(?:\(|tool\b))", re.M)
+
+
+def portable_helpers(name: str) -> dict[str, str]:
+    """Only explicit, reviewed helpers ship. Never copy an entire source directory."""
+    if name != "build-client":
+        return {}
+    return {
+        "client.py": (KIT / "portable/build-client/client.py").read_text(encoding="utf-8"),
+        "build_status.py": (PLUGIN_SKILLS / "build-status/build_status.py").read_text(encoding="utf-8"),
+    }
 
 
 def render_portable(name: str) -> tuple[str, str]:
@@ -293,6 +303,10 @@ def portable_outputs(cat: dict, *, check_plugins: bool = True) -> dict[str, tupl
             raise ValueError(f"unmanaged plugin skill: {path}")
         if check_plugins and current != claude:
             raise ValueError(f"{path} missing or stale, regenerate with kit.py portable")
+        for filename, text in portable_helpers(name).items():
+            helper = path.with_name(filename)
+            if not text.strip() or check_plugins and helper.read_text(encoding="utf-8") != text:
+                raise ValueError(f"{helper} missing or stale, regenerate with kit.py portable")
         result[name] = claude, codex
     return result
 
@@ -340,8 +354,9 @@ def cmd_portable(output: Path, *, codex_only: bool) -> int:
             for rel, text in zip(portable_paths(name)[start:], pair[start:]):
                 path = output / rel
                 path.parent.mkdir(parents=True)
-                with path.open("x", encoding="utf-8", newline="\n") as f:
-                    f.write(text)
+                for filename, content in {"SKILL.md": text, **portable_helpers(name)}.items():
+                    with path.with_name(filename).open("x", encoding="utf-8", newline="\n") as f:
+                        f.write(content)
     except (ValueError, OSError, yaml.YAMLError) as e:
         print(f"ERROR   portable: {e}")
         return 1
@@ -365,8 +380,8 @@ def render_catalog() -> str:
         ("universal", UNIVERSAL, "Skills for everywhere (plugin `sekond`)",
          "chat on the web, desktop and mobile, Cowork, Claude Code terminals and cloud sessions, through the "
          "account's `skill-kit` marketplace"),
-        ("plugin", PLUGIN_SKILLS, "Claude Code-only skills (plugin `sekond-code`)",
-         "the same channel; they only do something in Claude Code"),
+        ("plugin", PLUGIN_SKILLS, "Claude Code skills (plugin `sekond-code`)",
+         "the Claude account channel. Shared entries below also support local Codex installation"),
     ):
         skills = load_skills(root, tier)
         lines += [f"## {title}", "", f"Reach: {reach}.", ""]
@@ -387,7 +402,7 @@ def render_catalog() -> str:
                   "| Skill | Claude Code | Codex | SHA-256 of both outputs |", "|---|---|---|---|"]
         for name, pair in shared.items():
             claude, codex = portable_paths(name)
-            digest = hashlib.sha256("\0".join(pair).encode()).hexdigest()
+            digest = hashlib.sha256("\0".join((*pair, *portable_helpers(name).values())).encode()).hexdigest()
             lines.append(f"| `{name}` | `{claude}` | `{codex}` | `{digest}` |")
         lines.append("")
 

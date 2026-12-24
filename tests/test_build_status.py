@@ -1,5 +1,6 @@
 """Offline snapshots of the owner-run system service, a run record and the tracking API."""
 import json
+import hashlib
 from pathlib import Path
 import subprocess
 import sys
@@ -171,3 +172,86 @@ def test_never_confirm_interrupted_attempt(snapshot, during):
     else:
         interrupt()
     assert "No confirmed result" in result(snapshot)
+
+
+def routed(phases=("active", "waiting")):
+    data = dict(version=1, repo="sekond/App", run=RUN, invocation=UNIT, approval="d"*64,
+                phase=phases[-1], events=[], summary=None)
+    if phases[-1] == "completed":
+        data["summary"] = "https://github.com/sekond/App/issues/8#issuecomment-2"
+    for i, phase in enumerate(phases):
+        ev = dict(version=1, run=RUN, invocation=UNIT if i else "c"*32, phase=phase, issue=9, role="implementation",
+                  attempt=i+1, provider="codex" if i else "claude", model="gpt-5.2" if i else "claude-opus-4-7",
+                  actual_model=None, reason="fallback" if i else "rank", reset=None, elapsed_ms=None, round=0,
+                  ci="green", checkpoint="d"*40, outcome="completed" if phase == "completed" else None,
+                  usage=None, extra_cents=None)
+        ev["id"] = event_id(i, ev)
+        data["events"].append(ev)
+    return data
+
+
+def event_id(i, ev):
+    row = {k: v for k, v in ev.items() if k != "id"}
+    return hashlib.sha256(json.dumps([RUN, i, row], sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def read_routed(snapshot, data):
+    import build_status
+    return build_status.routed_report(snapshot["record"].parent.parent, 7, lambda: data)
+
+
+@pytest.mark.parametrize("phase", ["active", "ci", "waiting", "hold", "review"])
+def test_routed_status_offline_switch_and_unknown_usage(snapshot, phase):
+    data = routed(("active", phase))
+    snapshot["active"] = "failed" if phase in ("waiting", "hold") else "active"
+    if phase == "waiting":
+        row = data["events"][-1]
+        row["ci"] = "ambiguous"
+        row["id"] = event_id(1, row)
+    original = json.dumps(data)
+    report = read_routed(snapshot, data)
+    assert report["phase"] == phase and report["next"] and report["monitor"] == "unknown"
+    assert [row["provider"] for row in report["events"]] == ["claude", "codex"]
+    assert report["events"][-1]["extra_cents"] is None and report["events"][-1]["reset"] is None
+    assert json.dumps(data) == original
+
+
+@pytest.mark.parametrize("problem", [None, "prior", "missing", "duplicate-final", "forged", "service",
+                                     "rotation", "other-run", "bad-url", "secret", "unknown", "changed"])
+def test_routed_status_matches_one_final_summary_and_journal(snapshot, problem):
+    data = routed(("active", "merge", "completed"))
+    comment = snapshot["pages"][1][0]
+    comment.update(body=f"### Build summary for milestone 7\n<!-- build-run: {RUN} -->\nSECRET",
+                   html_url=data["summary"])
+    if problem == "prior":
+        comment["body"] = comment["body"].replace(RUN, "0"*32)
+    if problem == "missing":
+        del data["events"][1]
+    if problem == "duplicate-final":
+        ev = data["events"][-1].copy()
+        ev["id"] = event_id(3, ev)
+        data["events"].append(ev)
+    if problem == "forged":
+        snapshot["system"]["_UID"] = "501"
+    if problem == "service":
+        snapshot["user"] = "someone-else"
+    if problem == "rotation":
+        snapshot["journal_warning"] = "missing journal"
+    if problem == "other-run":
+        data["run"] = "c"*32
+    if problem == "bad-url":
+        data["summary"] += "?SECRET"
+    if problem in ("secret", "unknown"):
+        row = data["events"][0]
+        row["model" if problem == "secret" else "raw"] = "SECRET"
+        row["id"] = event_id(0, row)
+    if problem == "changed":
+        snapshot["retry"] = lambda: snapshot["system"].update(INVOCATION_ID="c"*32)
+    if problem:
+        with pytest.raises(ValueError):
+            read_routed(snapshot, data)
+    else:
+        data["events"].append(data["events"][-1].copy())
+        report = read_routed(snapshot, data)
+        assert report["summary"] == data["summary"] and "SECRET" not in str(report)
+        assert sum(row["phase"] == "completed" for row in report["events"]) == 1

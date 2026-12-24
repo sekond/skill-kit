@@ -176,3 +176,28 @@ def test_defer_council_outages_to_build(skill):
     guide = (ROUTER.parents[1] / skill / "SKILL.md").read_text(encoding="utf-8")
     assert "unavailable" in guide and "without council review" in guide
     assert "REVISE" in guide and "pending" in guide
+
+
+def test_dev_uses_the_portable_risk_instructions():
+    guide = (ROUTER.parent / "SKILL.md").read_text(encoding="utf-8")
+    assert "${CLAUDE_SKILL_DIR}/../build-client/SKILL.md" in guide
+    assert "Independent challenge" in guide and "routed" in guide
+
+
+@pytest.mark.parametrize("scenario,expected", [
+    ("copy fix", "independent final code review"), ("multi-service change", "requirements and architecture"),
+    ("access-control migration", "independent proposals"), ("council timeout", "record the outage"),
+    ("pending assessment", "wait"), ("rejection", "resolve the objection"),
+    ("scope change", "request new approval"), ("no independent reviewer", "hold"),
+])
+def test_client_review_and_escalation_decisions(scenario, expected):
+    import kit
+    outcomes = []
+    for guide in kit.render_portable("build-client"):
+        policy = guide.split("## Independent challenge", 1)[1]
+        row, = [line for line in policy.splitlines() if line.startswith("| ") and scenario in line]
+        assert expected in row
+        assert "advisor, then an available council, then the owner" in policy
+        assert "explicit **go**" in guide
+        outcomes.append(row)
+    assert outcomes[0] == outcomes[1]

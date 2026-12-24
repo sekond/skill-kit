@@ -12,6 +12,11 @@ allowed-tools:
 
 Read-only. Report, do not fix, do not restart anything.
 
+For a routed milestone use `/sekond-code:build-client status N` in the trusted
+project checkout. Report only the verified invocation, attempts and next action.
+Keep unknown monitoring coverage explicit. Stop here even on a failed read.
+The remaining steps apply to legacy builds only.
+
 If `$ARGUMENTS` is empty, list the running builds and stop:
 
 ```bash

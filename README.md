@@ -7,7 +7,7 @@ git, a sync script, `--check` for drift, `VERSION` and `CHANGELOG.md`.
 The Ubuntu server is where skills are written. Nothing is edited on a PC, under `~/.claude/`, or on
 claude.ai directly.
 
-## One channel
+## Claude distribution
 
 This repository is a plugin marketplace, and the claude.ai account has it added (Customize → Plugins →
 Add marketplace → `sekond/skill-kit`, with **Sync automatically** on). The account syncs its plugins to
@@ -21,7 +21,52 @@ sessions. A push to `main` is the release. There is nothing to upload, package o
 | me, and needs Claude Code features (`!` commands, `context: fork`, hooks, `paths`) | `plugins/sekond-code/skills/<name>/` | the same channel, as `sekond-code:<name>`; it only does something in Claude Code |
 
 Rule of thumb: start a skill in `plugins/sekond`. Move it to `plugins/sekond-code` only when it needs a
-Claude Code-only feature. Never keep two copies.
+Claude Code-only feature. For instructions shared with Codex, follow the portable workflow below.
+
+## Portable skills
+
+Starting with 0.13.0, `build-guide` explains [ship-kit build contract v1](https://github.com/sekond/ship-kit/blob/main/docs/build-contract.md)
+from a supplied question or plan. It cannot start a build. The controller owns provider selection, approvals
+and execution. Without contract v1 support, keep the existing Claude workflow and its v2 approval scope.
+Changing clients gives no additional permission.
+
+| Owner | Input | Responsibility |
+|---|---|---|
+| skill-kit | `catalog.yml` → `portable` | List each shared skill once. |
+| skill-kit | `portable/<name>/SKILL.md` | Define the name, description and common rules for both clients. |
+| skill-kit | `claude.md` and `codex.md` beside that file | Supply invocation or tool conventions only. The Claude wrapper can add `argument-hint`, `disable-model-invocation` and `allowed-tools`. The Codex wrapper is plain text. |
+| ship-kit | Repository templates | Render project rules and reserve `build`, `issue`, `review`, `ship`, `status` and `triage`. Keep project instructions under repository control. |
+
+Use Python 3.12 and PyYAML 6.0.3. To preview both outputs locally, pick a **new** staging directory.
+
+```bash
+python3 kit.py portable --output ../skill-preview
+python3 kit.py lint
+python3 kit.py catalog --check
+```
+
+- Claude Code discovers `/sekond-code:build-guide` through the existing plugin at
+  `plugins/sekond-code/skills/build-guide/SKILL.md`. The staged plugin file is a preview.
+  Keep the existing installation. No second marketplace or account upload is needed.
+- For Codex with repository skill discovery, run `python3 kit.py portable --codex-repo /path/to/project`
+  on an existing, trusted project. Start a new session there and look for `$build-guide` at
+  `.agents/skills/build-guide/SKILL.md`. The command checks the catalog first and refuses
+  existing names, including previously generated copies. It only inspects that project's skills.
+  Check other active skill locations separately for duplicate names.
+- For local tests, use a temporary project. Staging and tests leave home directories, account plugins,
+  `CLAUDE.md` and `AGENTS.md` alone. Neither command publishes or invokes a model.
+
+When editing a shared skill, stage the outputs and review the diff. Copy only its generated Claude
+`SKILL.md` into the matching plugin directory in this checkout, then run `python3 kit.py catalog`.
+Commit the sources, generated Claude file and catalog together. Lint checks the Claude file against
+the renderer. The catalog records SHA-256 over both UTF-8 outputs in Claude then Codex order, separated
+by one zero byte. A change to either wrapper or the rules requires a fresh catalog.
+
+To update or roll back Codex, compare the installed files with a fresh preview of the installed
+revision. Move only matching generated folders to a backup outside discovery. Resolve any local edits
+before proceeding. Run the desired revision's installer or leave the folders backed up for Claude-only
+use. Restart the client. For Claude, revert the corresponding change through the usual PR process.
+Keep active builds on their approved controller and reconcile them before changing versions.
 
 ## Constraints on `plugins/sekond`
 
@@ -46,7 +91,8 @@ individually uploaded account skills that duplicate the plugin.
 
 ## Publish a change
 
-1. Edit the skill under `plugins/sekond/skills/` or `plugins/sekond-code/skills/`.
+1. Edit the skill under `plugins/sekond/skills/` or `plugins/sekond-code/skills/`. For a generated skill,
+   edit its portable sources and refresh the Claude file as described above.
 2. Bump `VERSION`, add a `CHANGELOG.md` line and run `python3 kit.py catalog`.
 3. Run the checks below, commit, open a PR to `main` and wait for `skill-kit-ci` on its latest commit before merging.
 4. Nothing else is expected. The plugins carry no `version`, so that an installation follows the commits of

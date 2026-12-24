@@ -1,4 +1,4 @@
-# Decisions about skills and plugins the kit does not (yet) own.
+# Shared skill names and decisions about skills and plugins the kit does not (yet) own.
 # `kit.py catalog` renders this into catalog.md.
 #
 # decision: keep | merge | move | drop | review
@@ -9,6 +9,10 @@
 #   review  decide after 4 weeks of /plugin → Stats usage data; default named in `why`
 
 inventory_date: 2026-10-30
+
+# Each entry requires portable/<name>/{SKILL.md,claude.md,codex.md}.
+portable:
+  - build-guide
 
 external:
 

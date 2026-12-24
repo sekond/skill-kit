@@ -377,3 +377,148 @@ def test_installed_plugins_prefers_the_user_scope_and_skips_malformed_entries(tm
     for bad in ([1, 2], "x", None):
         (pl / "installed_plugins.json").write_text(json.dumps({"plugins": bad}))
         assert kit.installed_plugins(pl) == {}
+
+
+# ----------------------------------------------------------------------------- portable
+
+def files(root):
+    return {f.relative_to(root).as_posix(): f.read_bytes() for f in root.rglob("*") if f.is_file()}
+
+
+def test_portable_outputs_are_deterministic_and_discoverable(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    for root in (a, b):
+        assert kit.main(["portable", "--output", str(root)]) == 0
+    assert files(a) == files(b)
+    names = kit.load_catalog()["portable"]
+    assert "build-guide" in names
+    assert sorted(names) == sorted(p.name for p in (a / ".agents/skills").iterdir())
+    catalog = kit.render_catalog()
+    for name in names:
+        plugin = f"plugins/sekond-code/skills/{name}/SKILL.md"
+        local = f".agents/skills/{name}/SKILL.md"
+        assert plugin in catalog and local in catalog
+        assert (a / plugin).read_text(encoding="utf-8") == (kit.KIT / plugin).read_text(encoding="utf-8")
+        source = (kit.KIT / "portable" / name / "SKILL.md").read_text(encoding="utf-8")
+        common, rules, _ = kit.split_frontmatter(source)
+        for path in (plugin, local):
+            output = (a / path).read_bytes()
+            assert b"\r" not in output
+            fm, body, error = kit.split_frontmatter(output.decode())
+            assert not error and body.count(rules) == 1
+            assert fm["name"] == name and fm["description"] == common["description"]
+            if path == local:
+                assert fm == common
+                assert "$ARGUMENTS" not in body and "${CLAUDE_SKILL_DIR}" not in body
+            elif name == "build-guide":
+                assert fm["disable-model-invocation"] is True
+    assert all(f"| `{s.name}` |" in catalog for s in kit.all_skills())
+
+
+def test_portable_never_overwrites_an_unmanaged_skill(tmp_path):
+    write_skill(tmp_path / ".agents/skills", "build-guide", "description: My own guide\n")
+    before = files(tmp_path)
+    assert kit.main(["portable", "--output", str(tmp_path)]) == 1
+    assert files(tmp_path) == before
+
+
+def test_portable_codex_install_keeps_unrelated_files_and_refuses_existing_skills(tmp_path):
+    root = tmp_path / ".agents/skills"
+    write_skill(root, "unrelated", "description: My own guide\n")
+    (tmp_path / "AGENTS.md").write_text("User owned")
+    before = files(tmp_path)
+    args = ["portable", "--codex-repo", str(tmp_path)]
+    assert kit.main(args) == 0
+    expected = before.copy()
+    for name in kit.load_catalog()["portable"]:
+        expected[f".agents/skills/{name}/SKILL.md"] = kit.render_portable(name)[1].encode()
+    assert files(tmp_path) == expected
+    assert kit.main(args) == 1
+    assert files(tmp_path) == expected
+
+
+@pytest.mark.parametrize("folder", ["build-guide", "some-other-name"])
+def test_portable_codex_install_checks_folder_and_declared_name(tmp_path, folder):
+    write_skill(tmp_path / ".agents/skills", folder, "name: build-guide\ndescription: Already mine\n")
+    before = files(tmp_path)
+    assert kit.main(["portable", "--codex-repo", str(tmp_path)]) == 1
+    assert files(tmp_path) == before
+
+
+def test_portable_codex_install_does_not_follow_symlinks(tmp_path):
+    other = tmp_path / "other"
+    other.mkdir()
+    try:
+        (tmp_path / ".agents").symlink_to(other, target_is_directory=True)
+    except OSError:
+        pytest.skip("directory symlinks unavailable")
+    assert kit.main(["portable", "--codex-repo", str(tmp_path)]) == 1
+    assert not list(other.iterdir())
+
+
+@pytest.fixture
+def shared(tmp_path, monkeypatch):
+    root = tmp_path / "kit"
+    for folder in ("plugins", "portable"):
+        shutil.copytree(kit.KIT / folder, root / folder, ignore=shutil.ignore_patterns("__pycache__"))
+    for file in ("catalog.yml", "catalog.md", "VERSION"):
+        shutil.copy(kit.KIT / file, root)
+    monkeypatch.setattr(kit, "KIT", root)
+    monkeypatch.setattr(kit, "UNIVERSAL", root / "plugins/sekond/skills")
+    monkeypatch.setattr(kit, "PLUGIN_SKILLS", root / "plugins/sekond-code/skills")
+    monkeypatch.setattr(kit, "CATALOG_YML", root / "catalog.yml")
+    monkeypatch.setattr(kit, "CATALOG_MD", root / "catalog.md")
+    assert kit.cmd_catalog(check=True) == 0
+    return root / "portable/build-guide"
+
+
+@pytest.mark.parametrize("file", ["SKILL.md", "codex.md", "claude.md"])
+def test_portable_catalog_catches_same_line_count_drift(shared, file):
+    path = shared / file
+    path.write_text(path.read_text(encoding="utf-8").rstrip() + " Changed.\n", encoding="utf-8")
+    assert kit.cmd_catalog(check=True) == 1
+
+
+@pytest.mark.parametrize("file", ["SKILL.md", "codex.md", "claude.md"])
+def test_portable_requires_all_sources(shared, file, tmp_path):
+    (shared / file).unlink()
+    assert kit.cmd_lint(False) == 1
+    assert kit.main(["portable", "--output", str(tmp_path / "out")]) == 1
+    assert not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize("file,change", [
+    ("SKILL.md", "allowed-tools: Bash\n"), ("SKILL.md", "hooks: {}\n"),
+    ("SKILL.md", "name: duplicate\n"), ("claude.md", "new-flag: true\n"),
+    ("claude.md", "name: build-guide\n"), ("codex.md", "---\nmodel: secret\n---\n"),
+    ("codex.md", "Use the AskUserQuestion tool."), ("SKILL.md", "Run !`echo hidden`."),
+    ("SKILL.md", "Use ${CLAUDE_SKILL_DIR}."), ("SKILL.md", "Use the Bash tool."),
+])
+def test_portable_rejects_mixed_client_conventions(shared, file, change, tmp_path):
+    path = shared / file
+    text = path.read_text(encoding="utf-8")
+    if file == "codex.md":
+        text = change + text
+    elif change.endswith("\n"):
+        text = text.replace("---\n", "---\n" + change, 1)
+    else:
+        text += change
+    path.write_text(text, encoding="utf-8")
+    assert kit.main(["portable", "--output", str(tmp_path / "out")]) == 1
+
+
+@pytest.mark.parametrize("name", ["build-guide", "build", "ship", "../escape"])
+def test_portable_rejects_duplicate_reserved_and_unsafe_names(shared, name, tmp_path):
+    text = kit.CATALOG_YML.read_text(encoding="utf-8")
+    kit.CATALOG_YML.write_text(text.replace("portable:\n", f"portable:\n  - {name}\n"), encoding="utf-8")
+    assert kit.cmd_lint(False) == 1
+    assert kit.main(["portable", "--output", str(tmp_path / "out")]) == 1
+
+
+def test_portable_rejects_conflicting_plugin_and_changed_generated_file(shared):
+    plugin = kit.PLUGIN_SKILLS / "build-guide/SKILL.md"
+    plugin.write_text(plugin.read_text(encoding="utf-8") + "Edited.\n", encoding="utf-8")
+    assert kit.cmd_lint(False) == 1
+    assert kit.cmd_catalog(check=True) == 1
+    write_skill(kit.UNIVERSAL, "build-guide", "description: A duplicate.\n")
+    assert kit.main(["portable", "--output", str(shared.parent.parent / "out")]) == 1

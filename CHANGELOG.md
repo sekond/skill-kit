@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.0 — 2026-12-24
+
+- Stage and validate shared Claude Code and Codex instructions in a new directory. Add a read-only `build-guide` for ship-kit contract v1 and check both outputs for drift (#54).
+
 ## 0.12.6 — 2026-12-24
 
 - Continue to plan approval when /build records a council outage. Keep pending reviews and objections visible until resolved.

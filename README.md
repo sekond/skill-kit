@@ -72,7 +72,10 @@ Keep active builds on their approved controller and reconcile them before changi
 
 ## Routed builds
 
-Version 0.14.0 adds `/sekond-code:build-client` in Claude Code and `$build-client` in Codex.
+Use `/sekond-code:build-client` in Claude Code and `$build-client` in Codex.
+Since 0.14.1 both wrappers validate the exact model and role choices in the
+controller response. The optional [ship-kit registry](https://github.com/sekond/ship-kit/blob/main/docs/routed-controller.md#optional-shared-model-registry)
+stays with the owner. Clients receive the same concrete proposal for inline and shared policies.
 Use these only from an owner-trusted integration checkout with routing enabled, controller v1
 at `scripts/build_client.py` and a compatible v3 approval workflow. Verify the installed helper
 against the reviewed kit before use. Never run project code from a proposed change.

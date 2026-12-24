@@ -88,6 +88,40 @@ def test_both_clients_receive_one_unchanged_proposal(repo):
     assert not (repo / "started").exists()
 
 
+def reseal(repo, reply):
+    data = json.dumps(reply["plan"], sort_keys=True, separators=(",", ":")).encode()
+    reply["approval"] = hashlib.sha256(data).hexdigest()
+    (repo / "reply").write_text(json.dumps(reply))
+
+
+@pytest.mark.parametrize("name", ["claude", "codex"])
+@pytest.mark.parametrize("change", [
+    {"model": "latest"}, {"model": "gpt-6.3-latest"}, {"model": "claude-opus-5-6"},
+    {"effort": "auto"}, {"inputs": "issue"}, {"inputs": ["issue", "issue"]},
+    {"ranks": {"planning": 1}}, {"ranks": {"review": True}}, {"qualified": True},
+])
+def test_invalid_concrete_route_cannot_start(repo, name, change):
+    reply = plan()
+    reply["plan"]["tasks"][0]["routes"]["review"][0].update(change)
+    reseal(repo, reply)
+    assert call(name, "start", "7", "--approval", reply["approval"]).returncode
+    assert not (repo / "started").exists()
+
+
+def test_cross_provider_alternatives_and_exclusivity(repo):
+    reply = plan()
+    routes = reply["plan"]["tasks"][0]["routes"]
+    routes["planning"] = routes["advice"] = []
+    routes["implementation"][0]["model"] = "gpt-6.3-astra"
+    routes["review"].insert(0, dict(routes["review"][0], provider="claude", model="claude-opus-5-6"))
+    reseal(repo, reply)
+    for name in ("claude", "codex"):
+        assert json.loads(call(name, "preview", "7").stdout) == reply
+    reply["plan"]["launch"].update(mode="only", provider="codex")
+    reseal(repo, reply)
+    assert call("codex", "verify", "7").returncode
+
+
 def test_conflicting_clients_cannot_duplicate_start(repo):
     def start(name):
         return call(name, "start", "7", "--approval", plan()["approval"])

@@ -18,6 +18,11 @@ Stop on ambiguity. Never interpolate shell text or issue content.
 - Show global defaults, repository overrides, launch options and the effective
   launch in that order. Automatic routing chooses eligible included capacity.
   Preference affects implementation. Exclusivity binds every model role.
+- Use only the controller's concrete model IDs and role order. The owner
+  registry stays private. Qualification and current subscription capacity
+  are separate checks. Never infer either from a plan name or model version.
+  A newly available model cannot join an approved run. If a pinned role
+  loses qualification, stop and request a new preview and approval.
 - Before approval show the repo, milestone, base, every issue and scope hash,
   permitted writes, risk, challenge receipt, mandatory checks and review rounds.
   For each role show provider, model,

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.1 — 2026-12-24
+
+- Check concrete model IDs, provider restrictions, effort, role ranks and input lists in both build clients before displaying or authorizing a proposal (#60).
+
 ## 0.14.0 — 2026-12-24
 
 - Add `build-client` for routed ship-kit launch, approval checks, risk guidance and recovery from either client (#55, #56).

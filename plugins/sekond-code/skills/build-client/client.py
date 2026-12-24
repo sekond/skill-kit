@@ -62,6 +62,31 @@ def request(tokens):
     return answer
 
 
+def check_routes(routes, launch):
+    """Check concrete v3 choices without reading private registry or quota data."""
+    patterns = {"claude": r"claude-[a-z]+-\d+-\d+(?:-\d+)?",
+                "codex": r"gpt-\d+\.\d+(?:-[a-z0-9.-]+)?"}
+    mode, provider = launch["mode"], launch["provider"]
+    if (mode not in ("auto", "prefer", "only")
+            or (provider is not None if mode == "auto" else provider not in patterns)):
+        raise ValueError("Invalid provider selection")
+    for role, choices in routes.items():
+        if not isinstance(choices, list):
+            raise ValueError("Expected ordered routes")
+        for route in choices:
+            p, model = route["provider"], route["model"]
+            ranks, inputs = route["ranks"], route["inputs"]
+            if (route.keys() != {"provider", "model", "effort", "inputs", "ranks"}
+                    or p not in patterns or mode == "only" and p != provider
+                    or not re.fullmatch(patterns[p], model) or "latest" in model
+                    or route["effort"] not in ("low", "medium", "high")
+                    or not isinstance(ranks, dict) or role not in ranks or ranks.keys() - routes.keys()
+                    or any(type(n) is not int or n < 1 for n in ranks.values())
+                    or not isinstance(inputs, list) or "issue" not in inputs
+                    or not all(isinstance(s, str) and s for s in inputs) or len(inputs) != len(set(inputs))):
+                raise ValueError("Invalid concrete role route")
+
+
 def proposal(answer, milestone):
     pin = answer["plan"]
     digest = hashlib.sha256(json.dumps(pin, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()).hexdigest()
@@ -81,6 +106,7 @@ def proposal(answer, milestone):
                 or not task["routes"]["implementation"] or not task["routes"]["review"]
                 or (task["risk"] != "standard" and not re.fullmatch("[a-f0-9]{64}", task["challenge"] or ""))):
             raise ValueError("Missing review, scope or challenge evidence")
+        check_routes(task["routes"], pin["launch"])
     return answer
 
 

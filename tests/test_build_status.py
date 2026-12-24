@@ -201,6 +201,20 @@ def read_routed(snapshot, data):
     return build_status.routed_report(snapshot["record"].parent.parent, 7, lambda: data)
 
 
+@pytest.mark.parametrize("outcome", ["reject", "recommend", "council_unavailable"])
+def test_advisor_result_is_visible_only_for_advice(snapshot, outcome):
+    data = routed(("active", "hold"))
+    snapshot["active"] = "failed"
+    row = data["events"][-1]
+    row.update(role="advice", outcome=outcome, usage=dict(input_tokens=2, output_tokens=1))
+    row["id"] = event_id(1, row)
+    assert read_routed(snapshot, data)["events"][-1] == row
+    row["role"] = "review"
+    row["id"] = event_id(1, row)
+    with pytest.raises(ValueError):
+        read_routed(snapshot, data)
+
+
 @pytest.mark.parametrize("phase", ["active", "ci", "waiting", "hold", "review"])
 def test_routed_status_offline_switch_and_unknown_usage(snapshot, phase):
     data = routed(("active", phase))

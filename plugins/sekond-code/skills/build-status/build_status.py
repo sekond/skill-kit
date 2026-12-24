@@ -180,7 +180,16 @@ def routed_report(root, number, read_status, *, recovering=False):
         if phase in ("hold", "completed") or pending():
             raise ValueError("Recovery requires a reconciled, resumable run")
         states = ("inactive", "failed")
-    if latest_invocation(root, expected_states=states) != data["invocation"]:
+    interrupted = False
+    try:
+        invocation = latest_invocation(root, expected_states=states)
+    except ValueError:
+        if states != ("active",) or recovering:
+            raise
+        states = ("inactive", "failed")
+        invocation = latest_invocation(root, expected_states=states)
+        interrupted = True
+    if invocation != data["invocation"]:
         raise ValueError("Stale invocation")
     if phase == "completed":
         routed_summary(data, number, events[:-1])
@@ -189,6 +198,9 @@ def routed_report(root, number, read_status, *, recovering=False):
     if (read_status() != data or latest_invocation(root, expected_states=states) != data["invocation"]
             or recovering and pending()):
         raise ValueError("Attempt changed")
+    if interrupted:
+        actions[phase] = ("Interrupted. Reconcile the pending marker and confirm the same run before recovery."
+                          if pending() else "Interrupted. Verify this checkpoint and obtain approval before recovery.")
     return dict(data, events=events, monitor="unknown", next=actions.get(phase, "Inspect status again. Do not restart."))
 
 

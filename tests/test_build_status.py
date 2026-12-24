@@ -271,6 +271,19 @@ def test_routed_status_matches_one_final_summary_and_journal(snapshot, problem):
         assert sum(row["phase"] == "completed" for row in report["events"]) == 1
 
 
+@pytest.mark.parametrize("pending", [True, False])
+def test_stopped_checkpoint_is_readable_before_recovery(snapshot, pending):
+    snapshot["active"] = "failed"
+    data = routed(("active", "push"))
+    marker = snapshot["record"].with_name("pending-run")
+    if pending:
+        marker.write_text(RUN)
+    report = read_routed(snapshot, data)
+    assert report["phase"] == "push" and "Interrupted" in report["next"]
+    assert ("Reconcile" in report["next"]) == pending
+    assert marker.exists() == pending
+
+
 @pytest.mark.parametrize("name", ["claude", "codex"])
 @pytest.mark.parametrize("case", ["waiting", "reconciled", "pending", "pending-late", "intent", "active",
                                   "stale", "stale-late", "wrong-run", "hold", "damaged"])

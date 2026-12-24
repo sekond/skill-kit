@@ -13,6 +13,7 @@ inventory_date: 2026-10-30
 # Each entry requires portable/<name>/{SKILL.md,claude.md,codex.md}.
 portable:
   - build-guide
+  - build-client
 
 external:
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.0 — 2026-12-24
+
+- Add `build-client` for routed ship-kit launch, approval checks, risk guidance and recovery from either client (#55, #56).
+- Match status to the owner service, event history and GitHub summary. Deduplicate routed notices, remove implicit scheduling and keep alerts in the session (#57).
+
 ## 0.13.0 — 2026-12-24
 
 - Stage and validate shared Claude Code and Codex instructions in a new directory. Add a read-only `build-guide` for ship-kit contract v1 and check both outputs for drift (#54).

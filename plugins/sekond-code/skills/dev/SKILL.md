@@ -76,6 +76,10 @@ python3 ~/repos/skill-kit/kit.py status; echo "skill-kit exit $?"
 
 ## 1. Screen risk before sizing
 
+Read **Independent challenge** in `${CLAUDE_SKILL_DIR}/../build-client/SKILL.md`.
+Use that shared policy for design, review and escalation. Keep the existing
+risk screen and independent final approval on every route.
+
 Read the request and linked issue. Map the affected modules, routes, tables,
 sources and tests with a read-only Explore agent. Check each of these risks even
 for a single line or one issue. Record the evidence and any uncertainty.
@@ -201,6 +205,11 @@ Restart at step 0, including the kit checks and risk screen. Do not continue
 directly into /build after preparation.
 
 ### Run /build
+
+For an explicitly enabled routed project with a numeric milestone, use
+`/sekond-code:build-client` for preview, plan, verification, start, status and
+recovery. Keep the owner's explicit go and use only the trusted controller.
+Stop before the legacy launch steps below. Never convert an old approval.
 
 Load the repo's skill as text and follow it to the letter, with the repo as working directory:
 

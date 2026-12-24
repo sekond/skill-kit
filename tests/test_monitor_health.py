@@ -155,3 +155,16 @@ def test_previous_owner_alerts_are_hidden_before_and_after_poll(watch, capsys, m
     assert not status(watch, capsys)["recent"]
     poll(watch)
     assert not status(watch, capsys)["recent"]
+
+
+def test_routed_alert_replay_across_cursors_and_private_fields(watch, capsys):
+    notice = dict(repo="sekond/App", kind="alert", run_id="a"*32, event_id="e"*64, text="SECRET",
+                  phase="completed", milestone="7", invocation_id="c"*32, prompt="SECRET")
+    row = entry(watch.PREFIX + json.dumps(notice))
+    poll(watch, [row])
+    output = capsys.readouterr().out
+    assert "SECRET" not in output and "e"*64 in output and "b"*32 in output
+    poll(watch, [row | {"__CURSOR": "new-cursor"}])
+    assert not capsys.readouterr().out
+    kept = status(watch, capsys)["recent"]
+    assert len(kept) == 1 and "SECRET" not in str(kept) and kept[0]["milestone"] == "7"

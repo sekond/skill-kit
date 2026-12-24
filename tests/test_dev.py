@@ -169,3 +169,10 @@ def test_wrong_or_ambiguous_metadata_job_blocks_legacy_render(repo, jobs):
         result = route(repo, "low", "Fix footer typo", ready=ready)
         assert result.returncode != 0 and not result.stdout
         assert "ship-kit-issue-link" in result.stderr
+
+
+@pytest.mark.parametrize("skill", ["dev", "new-app"])
+def test_defer_council_outages_to_build(skill):
+    guide = (ROUTER.parents[1] / skill / "SKILL.md").read_text(encoding="utf-8")
+    assert "unavailable" in guide and "without council review" in guide
+    assert "REVISE" in guide and "pending" in guide

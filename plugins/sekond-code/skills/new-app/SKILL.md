@@ -140,8 +140,10 @@ cat ~/repos/<name>/.claude/skills/build/SKILL.md
 
 Carry all risks including money, auth, security, stored data, new sources
 and uncertainty into the PRD and issues. Require the current council gate
-for sensitive work. The render check only verifies prerequisites. A new
-project always goes through /build.
+for sensitive work. If /build records `unavailable` after a failed attempt,
+disclose it and continue without council review. Keep pending reviews, partial
+results and REVISE with /build for resolution. The owner still approves the plan.
+The render check only verifies prerequisites. A new project always goes through /build.
 
 Run its steps with `cd ~/repos/<name> &&` in front of every command. The grilling is done,
 so its step 1 reduces to writing `docs/prd/v1.md` from this conversation (`/to-spec` if

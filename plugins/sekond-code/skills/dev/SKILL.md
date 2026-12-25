@@ -67,6 +67,16 @@ python3 ~/repos/skill-kit/kit.py status; echo "skill-kit exit $?"
 ```
 
 - A repository without `.ship-kit.yml` needs the preparation in step 2b.
+- On a host with `~/.sekond-build/unified`, when the repository is already
+  prepared and this is milestone work, use the installed controller's
+  qualification check. Report template drift. Require a verified current
+  skill-kit, the full risk screen in step 1 and a successful
+  `~/.local/bin/sekond-flow check` from the trusted integration root. This
+  independently checks the controller files, remote main, prior verified
+  build, workflows and deployment history. Stop on failure or pending work.
+  Follow `${CLAUDE_SKILL_DIR}/controller.md` before using any repository
+  execution tools. Do not execute or update drifted templates. The remaining
+  template checks apply to standalone /issue, adoption and legacy hosts.
 - Otherwise require ship-kit exit 0. If the suggested `kit-update` opens a sync PR,
   stop for independent review, clean checks and integration. Restart from step 0
   after it lands. Stop on errors, a missing check or drift. Do not waive a missing
@@ -98,6 +108,11 @@ Never treat a pending review as an outage. Keep the owner's plan approval.
 New projects also require /build. Only after ruling out all risks use `low`
 and estimate the number of issues. Three or more require /build. A footer
 typo might qualify for /issue. The owner can always escalate to /build.
+
+For an already prepared unified milestone that passed the controller check,
+carry the risk assessment and required CI and issue-link checks into
+`${CLAUDE_SKILL_DIR}/controller.md` now. Stop here and skip route.py and
+the adoption and serial steps below. Never run drifted project scripts.
 
 For a new adoption, prepare the kit in 2b first. From the checked repository
 run the following with the original request, actual affected paths and assessment.

@@ -3,6 +3,17 @@ from pathlib import Path
 SKILLS = Path(__file__).resolve().parents[1] / "plugins/sekond-code/skills"
 
 
+def test_qualified_projects_check_the_controller_before_template_sync():
+    body = (SKILLS / "dev/SKILL.md").read_text(encoding="utf-8")
+    early = body.split("Otherwise require ship-kit exit 0")[0]
+    assert ".sekond-build/unified" in early
+    assert "sekond-flow check" in early
+    assert "risk screen" in early
+    assert "standalone /issue" in early
+    risk = body.split("## 1. Screen risk")[1].split("For a new adoption")[0]
+    assert "controller.md" in risk and "skip route.py" in risk
+
+
 def test_controller_routing_precedes_legacy_instructions():
     for skill, old in [("dev", "Load the repo's skill as text"),
                        ("new-app", "The orchestrator skill now exists"),

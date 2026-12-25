@@ -470,6 +470,19 @@ def installed_plugins(plugins: Path) -> dict[str, str]:
     return out
 
 
+def active_synced(name: str) -> Path | None:
+    """Ask the installed client which synced generation is enabled."""
+    try:
+        rows = json.loads(subprocess.check_output(
+            [str(Path.home() / ".local/bin/claude"), "plugin", "list", "--json"],
+            cwd=Path.home(), stderr=subprocess.DEVNULL, timeout=15))
+        chosen, = [Path(row["installPath"]) for row in rows
+                   if row.get("id") == name + "@synced" and row.get("enabled") is True]
+        return chosen
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError):
+        return None
+
+
 def account_plugins(plugins: Path) -> tuple[dict[str, Path], set[str]] | None:
     """(name -> folder, names of unknown origin) of the plugins the claude.ai account syncs to this machine
     (plugins/synced/<account>/<id>/, with <id>.meta.json naming the marketplace). A kit plugin counts only from
@@ -480,7 +493,7 @@ def account_plugins(plugins: Path) -> tuple[dict[str, Path], set[str]] | None:
     account = live_account(plugins / "synced", accounts)
     if account is None:
         return None
-    found, unknown = {}, set()
+    found, unknown, candidates, copies = {}, set(), {}, {}
     for manifest in sorted(account.glob("*/.claude-plugin/plugin.json")):
         folder = manifest.parent.parent
         try:
@@ -489,6 +502,7 @@ def account_plugins(plugins: Path) -> tuple[dict[str, Path], set[str]] | None:
             continue
         if not isinstance(name, str) or not name:
             continue
+        copies[name] = copies.get(name, 0) + 1
         try:
             meta = json.loads((folder.parent / f"{folder.name}.meta.json").read_text())
             origin = meta.get("marketplace_name") if isinstance(meta, dict) else None
@@ -497,8 +511,17 @@ def account_plugins(plugins: Path) -> tuple[dict[str, Path], set[str]] | None:
         if name in KIT_PLUGINS and origin is None:
             unknown.add(name)
         elif name not in KIT_PLUGINS or origin == ACCOUNT_MARKETPLACE:
-            found[name] = folder
-    return found, unknown - set(found)            # a copy of known origin settles it
+            candidates.setdefault(name, []).append(folder)
+    for name, folders in candidates.items():
+        if copies[name] == 1:
+            found[name] = folders[0]
+        else:
+            current = active_synced(name)
+            if current in folders:
+                found[name] = current
+            else:
+                unknown.add(name)
+    return found, unknown - set(found)
 
 
 def same_skill_file(rel: str, ours: bytes, theirs: bytes) -> bool:

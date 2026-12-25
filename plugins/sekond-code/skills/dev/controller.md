@@ -35,3 +35,17 @@ to another client, a serial service or manual implementation.
 4. Report from the controller. Leave retries to its monitor. Escalate only
    unresolved critical situations after review and advice. Release and
    production deployment remain separate.
+
+## Multi-file work
+
+When the installed guide supports a source change, list exact paths under
+`## Files` with `- Edit` or `- Create` and give testable bullets under
+`## Acceptance criteria`. Use the host's supported source and test roots.
+For a web starter, use a self-contained TypeScript module and one new
+`tests/*.test.ts`. Preserve dependencies, negative cases and the complete
+request. Hold unsupported scope for planning. Never start the retired loop.
+
+Report the head and actual model for each recorded contribution. Distinguish
+rejected candidates from replacements, and skipped consultations from reviews.
+A verified completion requires fresh checks, other-provider approval, verified
+merge, rollback rehearsal and a final report.

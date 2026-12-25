@@ -84,3 +84,15 @@ def test_starter_refuses_unsafe_or_incomplete_scaffold(app, change):
         config[change] = "production"
     with pytest.raises(ValueError):
         verify(app)
+
+
+def test_web_starter_requires_owner_admission():
+    skills = Path(__file__).resolve().parents[1] / 'plugins/sekond-code/skills'
+    create = (skills / 'new-app/SKILL.md').read_text()
+    assert create.index('installed guide explicitly') < create.index('sekond-flow init-web')
+    assert create.index('init-web') < create.index('admit-web --prd N')
+    assert 'local prototype is never a completed build' in create
+    guide = (skills / 'dev/controller.md').read_text()
+    for expected in ['## Files', '## Acceptance criteria', 'other-provider approval',
+                     'actual model', 'rollback rehearsal', 'Never start the retired loop']:
+        assert expected in guide

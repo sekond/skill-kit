@@ -42,6 +42,12 @@ have at the end, because the repo files depend on them:
 
 ## 2. Create the repository with the kit
 
+Before creating anything on a unified host, check the owner guide and confirm
+that the agreed stack is supported. For its Python calculation CLI use a
+3–37 character lowercase name beginning with a letter, followed by letters,
+digits or single interior hyphens. Stop before creation if qualification is
+unavailable for the requested application.
+
 ```bash
 cd ~/repos && gh repo create sekond/<name> --private --clone -d "<one line>"
 cd ~/repos/<name>

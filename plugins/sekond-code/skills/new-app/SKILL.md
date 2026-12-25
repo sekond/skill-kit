@@ -131,6 +131,10 @@ Stop on any discrepancy. Report the repo URL and that the session `<name>` exist
 
 ## 3. Hand over to /build, from here
 
+If `~/.sekond-build/unified` exists (including a broken link), carry the
+agreed idea, risks and starter checks into `${CLAUDE_SKILL_DIR}/../dev/controller.md`.
+Use the first milestone procedure there. Stop here even on failure.
+
 The orchestrator skill now exists in the new repo but is not loaded in this session. Load
 it as text and follow it to the letter, with the new repo as the working directory:
 

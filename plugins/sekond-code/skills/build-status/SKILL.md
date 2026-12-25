@@ -12,6 +12,9 @@ allowed-tools:
 
 Read-only. Report, do not fix, do not restart anything.
 
+If `~/.sekond-build/unified` exists (including a broken link), follow only the
+status section of `${CLAUDE_SKILL_DIR}/../dev/controller.md` and stop here.
+
 For a routed milestone use `/sekond-code:build-client status N` in the trusted
 project checkout. Report only the verified invocation, attempts and next action.
 Keep unknown monitoring coverage explicit. Stop here even on a failed read.

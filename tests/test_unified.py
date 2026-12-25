@@ -1,0 +1,18 @@
+from pathlib import Path
+
+SKILLS = Path(__file__).resolve().parents[1] / "plugins/sekond-code/skills"
+
+
+def test_controller_routing_precedes_legacy_instructions():
+    for skill, old in [("dev", "Load the repo's skill as text"),
+                       ("new-app", "The orchestrator skill now exists"),
+                       ("build-status", "systemctl list-units")]:
+        body = (SKILLS / skill / "SKILL.md").read_text(encoding="utf-8")
+        route = body.split(old)[0]
+        assert ".sekond-build/unified" in route
+        assert "controller.md" in route
+        assert "stop" in route.lower()
+    rules = (SKILLS / "dev/controller.md").read_text(encoding="utf-8")
+    for word in ["sekond-flow preview", "sekond-flow go", "explicit approval",
+                 "sekond-build --report", "never fall back", "council", "deployment"]:
+        assert word in rules

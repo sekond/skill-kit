@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.0 — 2026-12-25
+
+- Route dev, new-app and build-status through the shared milestone controller on migrated hosts (#62).
+
 ## 0.14.1 — 2026-12-24
 
 - Check concrete model IDs, provider restrictions, effort, role ranks and input lists in both build clients before displaying or authorizing a proposal (#60).

@@ -10,6 +10,8 @@ def test_qualified_projects_check_the_controller_before_template_sync():
     assert "sekond-flow check" in early
     assert "risk screen" in early
     assert "standalone /issue" in early
+    risk = body.split("## 1. Screen risk")[1].split("For a new adoption")[0]
+    assert "controller.md" in risk and "skip route.py" in risk
 
 
 def test_controller_routing_precedes_legacy_instructions():

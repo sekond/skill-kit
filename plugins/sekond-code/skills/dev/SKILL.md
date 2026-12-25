@@ -109,6 +109,11 @@ New projects also require /build. Only after ruling out all risks use `low`
 and estimate the number of issues. Three or more require /build. A footer
 typo might qualify for /issue. The owner can always escalate to /build.
 
+For an already prepared unified milestone that passed the controller check,
+carry the risk assessment and required CI and issue-link checks into
+`${CLAUDE_SKILL_DIR}/controller.md` now. Stop here and skip route.py and
+the adoption and serial steps below. Never run drifted project scripts.
+
 For a new adoption, prepare the kit in 2b first. From the checked repository
 run the following with the original request, actual affected paths and assessment.
 Use one risk value and omit `--issues` unless low. Quote all values safely.

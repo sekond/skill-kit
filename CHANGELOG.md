@@ -3,6 +3,7 @@
 ## 0.15.1 — 2026-12-25
 
 - Check the verified owner controller and remote project baseline before milestone work. Keep template checks for standalone issues and initial adoption (#62).
+- Compare the active Claude plugin when multiple synced generations exist. Treat an unresolved selection as unknown.
 
 ## 0.15.0 — 2026-12-25
 

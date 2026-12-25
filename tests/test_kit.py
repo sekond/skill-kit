@@ -8,6 +8,22 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import kit  # noqa: E402
 
 
+@pytest.mark.parametrize("selection", ["sekond-code~g2", "other", None])
+def test_status_follows_active_sync_generation(tmp_path, monkeypatch, selection):
+    root = tmp_path / "synced/account"
+    for folder in ("sekond-code~g2", "sekond-code~g6"):
+        manifest = root / folder / ".claude-plugin/plugin.json"
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text('{"name":"sekond-code"}')
+        (root / (folder + ".meta.json")).write_text('{"marketplace_name":"skill-kit"}')
+    monkeypatch.setattr(kit, "active_synced", lambda name: root / selection if selection else None, raising=False)
+    found, unknown = kit.account_plugins(tmp_path)
+    if selection == "sekond-code~g2":
+        assert found["sekond-code"] == root / selection
+    else:
+        assert "sekond-code" in unknown and "sekond-code" not in found
+
+
 def write_skill(root: Path, name: str, fm: str, body: str = "Do the thing.\n") -> Path:
     d = root / name
     d.mkdir(parents=True)

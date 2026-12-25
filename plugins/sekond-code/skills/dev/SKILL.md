@@ -114,6 +114,12 @@ the separate `ship-kit-issue-link` metadata job. Missing project checks require
 preparation in 2b even for a cosmetic fix. State the decision and reason.
 Reassess on any scope change.
 
+On a host with `~/.sekond-build/unified` (including a broken link), finish any
+needed repository preparation in 2b, then read `${CLAUDE_SKILL_DIR}/controller.md`
+for all milestone work, including a small change requested as a build.
+Stop before any other build client or serial launch. If setup is incomplete,
+stop. Only an explicit standalone low-risk /issue uses 2a on this host.
+
 ## 2a. Low risk and small
 
 File one issue with `gh issue create -R sekond/<repo>`. Include the request,
@@ -205,6 +211,9 @@ Restart at step 0, including the kit checks and risk screen. Do not continue
 directly into /build after preparation.
 
 ### Run /build
+
+Check `~/.sekond-build/unified` again after preparation. If present, follow
+`${CLAUDE_SKILL_DIR}/controller.md` and stop here even on failure.
 
 For an explicitly enabled routed project with a numeric milestone, use
 `/sekond-code:build-client` for preview, plan, verification, start, status and

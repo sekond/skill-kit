@@ -493,7 +493,7 @@ def account_plugins(plugins: Path) -> tuple[dict[str, Path], set[str]] | None:
     account = live_account(plugins / "synced", accounts)
     if account is None:
         return None
-    found, unknown, candidates = {}, set(), {}
+    found, unknown, candidates, copies = {}, set(), {}, {}
     for manifest in sorted(account.glob("*/.claude-plugin/plugin.json")):
         folder = manifest.parent.parent
         try:
@@ -502,6 +502,7 @@ def account_plugins(plugins: Path) -> tuple[dict[str, Path], set[str]] | None:
             continue
         if not isinstance(name, str) or not name:
             continue
+        copies[name] = copies.get(name, 0) + 1
         try:
             meta = json.loads((folder.parent / f"{folder.name}.meta.json").read_text())
             origin = meta.get("marketplace_name") if isinstance(meta, dict) else None
@@ -512,7 +513,7 @@ def account_plugins(plugins: Path) -> tuple[dict[str, Path], set[str]] | None:
         elif name not in KIT_PLUGINS or origin == ACCOUNT_MARKETPLACE:
             candidates.setdefault(name, []).append(folder)
     for name, folders in candidates.items():
-        if len(folders) == 1:
+        if copies[name] == 1:
             found[name] = folders[0]
         else:
             current = active_synced(name)
@@ -520,7 +521,7 @@ def account_plugins(plugins: Path) -> tuple[dict[str, Path], set[str]] | None:
                 found[name] = current
             else:
                 unknown.add(name)
-    return found, unknown - set(found)            # a copy of known origin settles it
+    return found, unknown - set(found)
 
 
 def same_skill_file(rel: str, ours: bytes, theirs: bytes) -> bool:

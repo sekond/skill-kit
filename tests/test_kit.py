@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import kit  # noqa: E402
 
 
-@pytest.mark.parametrize("selection", ["sekond-code~g2", "other", None])
+@pytest.mark.parametrize("selection", ["sekond-code~g2", "other", None, "foreign", "unverified"])
 def test_status_follows_active_sync_generation(tmp_path, monkeypatch, selection):
     root = tmp_path / "synced/account"
     for folder in ("sekond-code~g2", "sekond-code~g6"):
@@ -16,7 +16,11 @@ def test_status_follows_active_sync_generation(tmp_path, monkeypatch, selection)
         manifest.parent.mkdir(parents=True)
         manifest.write_text('{"name":"sekond-code"}')
         (root / (folder + ".meta.json")).write_text('{"marketplace_name":"skill-kit"}')
-    monkeypatch.setattr(kit, "active_synced", lambda name: root / selection if selection else None, raising=False)
+    active = selection
+    if selection in ("foreign", "unverified"):
+        active = "sekond-code~g2"
+        (root / (active + ".meta.json")).write_text('{"marketplace_name":"other"}' if selection == "foreign" else "{}")
+    monkeypatch.setattr(kit, "active_synced", lambda name: root / active if active else None)
     found, unknown = kit.account_plugins(tmp_path)
     if selection == "sekond-code~g2":
         assert found["sekond-code"] == root / selection

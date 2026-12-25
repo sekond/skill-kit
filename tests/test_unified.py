@@ -3,6 +3,15 @@ from pathlib import Path
 SKILLS = Path(__file__).resolve().parents[1] / "plugins/sekond-code/skills"
 
 
+def test_starter_requires_checked_prd_and_qualification_before_go():
+    body = (SKILLS / "new-app/SKILL.md").read_text(encoding="utf-8")
+    starter = body.split("Write `.ship-kit.yml`.")[0]
+    assert "sekond-flow init" in starter
+    assert "sekond-flow admit" in starter
+    assert starter.index("ship-kit-issue-link") < starter.index("sekond-flow admit")
+    assert "controller.md" in starter and "stop" in starter
+
+
 def test_qualified_projects_check_the_controller_before_template_sync():
     body = (SKILLS / "dev/SKILL.md").read_text(encoding="utf-8")
     early = body.split("Otherwise require ship-kit exit 0")[0]

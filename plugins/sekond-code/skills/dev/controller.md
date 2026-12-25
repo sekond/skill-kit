@@ -10,7 +10,8 @@ the read fails. Never start, recover or approve work for a status request.
 
 ## Milestone work
 
-Use the trusted project checkout. Read the owner-installed
+Use the trusted project checkout. Require a successful
+`~/.local/bin/sekond-flow check` before implementation work. Read the owner-installed
 `~/.sekond-build/controller.md`. Stop on missing files, unqualified projects,
 pending recovery, refusal or conflicting approvals. On this host never fall back
 to another client, a serial service or manual implementation.

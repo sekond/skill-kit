@@ -54,6 +54,17 @@ Use the following Python starter as an example. Adapt the project, areas, depend
 installation, test code and commands to the actual stack. Keep the two verification
 commands and the CI job in sync.
 
+On a host with `~/.sekond-build/unified`, read `~/.sekond-build/controller.md`
+before writing files. When the agreed project fits its Python calculation CLI
+starter, use `~/.local/bin/sekond-flow init` in the empty private clone. Follow
+the owner guide for starter verification, a safe initial push and PRD review.
+Confirm test and ship-kit-issue-link both passed on the exact approved first
+PRD head. After its verified merge use `~/.local/bin/sekond-flow admit --prd N`
+with that PR number. This cannot approve or launch implementation. Follow
+`${CLAUDE_SKILL_DIR}/../dev/controller.md` for the first milestone and stop.
+Stop on failed checks or missing support. Never recast an incompatible
+request as a calculation app. Other stacks require their own qualification.
+
 Write `.ship-kit.yml`. Add three to five `area_labels` with name, color and description,
 the stack's `extra_allow` entries and a concrete `build.try_it` for the first milestone.
 

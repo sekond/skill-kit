@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.2 — 2026-12-25
+
+- Connect new-app to the qualified Python CLI starter and retain first-PRD checks before admission (#62).
+
 ## 0.15.1 — 2026-12-25
 
 - Check the verified owner controller and remote project baseline before milestone work. Keep template checks for standalone issues and initial adoption (#62).

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.0 — 2026-12-25
+
+- Route qualified TypeScript web starters through private admission and sealed multi-file review. Distinguish imported code from verified provider work.
+
 ## 0.15.2 — 2026-12-25
 
 - Connect new-app to the qualified Python CLI starter and retain first-PRD checks before admission (#62).

@@ -43,7 +43,7 @@ have at the end, because the repo files depend on them:
 ## 2. Create the repository with the kit
 
 Before creating anything on a unified host, check the owner guide and confirm
-that the agreed stack is supported. For its Python calculation CLI use a
+that the agreed stack is supported. For its Python calculation CLI or TypeScript web starter use a
 3–37 character lowercase name beginning with a letter, followed by letters,
 digits or single interior hyphens. Stop before creation if qualification is
 unavailable for the requested application.
@@ -61,7 +61,18 @@ installation, test code and commands to the actual stack. Keep the two verificat
 commands and the CI job in sync.
 
 On a host with `~/.sekond-build/unified`, read `~/.sekond-build/controller.md`
-before writing files. When the agreed project fits its Python calculation CLI
+before writing files. Use the web route only when the installed guide explicitly
+supports it. In the empty private clone run ~/.local/bin/sekond-flow init-web
+for a TypeScript web app. Verify the integrity-locked install, tests and static
+build in a disposable copy. Check local file handling and browser requests when
+applicable. Require test and ship-kit-issue-link to pass on the exact first PRD
+head and complete the same publication and risk checks below. After
+the verified merge use ~/.local/bin/sekond-flow admit-web --prd N and the
+unified milestone guide. Report imported work separately from provider changes.
+An unsupported stack or a local prototype is never a completed build.
+Stop when the controller refuses admission.
+
+When the agreed project fits its Python calculation CLI
 starter, use `~/.local/bin/sekond-flow init` in the empty private clone. Follow
 the owner guide for starter verification, a safe initial push and PRD review.
 Confirm test and ship-kit-issue-link both passed on the exact approved first

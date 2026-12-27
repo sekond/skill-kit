@@ -34,7 +34,8 @@ Each issue is built with the `checked-build` skill, with these differences:
 - Never call `AskUserQuestion`. Where `checked-build` says to ask the owner or to stop, the issue ends as
   blocked (see "Each issue").
 - Every pull request text has `Closes #<n>`, in every repository.
-- The reviewer's brief gets two more lines: "End your verdict with the full commit id you read." and "Say,
+- The reviewer's brief gets three more lines: "End your verdict with the full commit id you read.", "Mark
+  every finding as blocking or as a note; approve only when nothing blocking is open." and "Say,
   judged on the final diff, whether the change touches sign-in, permissions, secrets, money or payments, a
   data model, a public interface or a deployment, whether it removes or skips an existing test, and whether
   its size is small, normal or matters."
@@ -86,7 +87,8 @@ and name the reason, with the line, at the top of the report.
    worktree from an earlier attempt continues on that branch after merging the main branch in; if that
    fails, it ends as blocked with that reason.
 3. Otherwise apply the merge rule and post one comment on the pull request: the reviewer's verdict, the
-   commit, the checks seen, and each line of the rule with yes or no. Then merge, or leave it open.
+   commit, the checks seen, each line of the rule with yes or no, and every open note of the reviewer
+   word for word. Then merge, or leave it open. The open notes also go into the report.
 4. Remove `in-progress`. After a merge, confirm the issue closed, fast-forward the main branch and check it
    as in "Before the first issue", step 3. If it is not green, stop the whole run and report that first.
 
@@ -97,8 +99,11 @@ and name the reason, with the line, at the top of the report.
 
 1. The pull request's base is the main branch and `<sha>` is no commit behind it. If it is behind, merge the
    main branch in; the new head needs new checks and a new verdict.
-2. The reviewer's last verdict is `approve` and names `<sha>`. Every finding it ever raised is fixed in
-   `<sha>` or withdrawn by the reviewer in that verdict. Your own answer does not close a finding.
+2. The reviewer's last verdict is `approve` and names `<sha>`, and no finding that the reviewer called
+   blocking, in this or an earlier round, is open: each is fixed in `<sha>` or withdrawn by the reviewer in
+   that verdict. Only the reviewer decides what is blocking; your own answer neither closes a blocking
+   finding nor turns it into a note. A note the reviewer itself marked as not blocking does not hold the
+   pull request. A finding without such a mark counts as blocking.
 3. The reviewer said no to every question about what the change touches and called the size small or
    normal. You agree. A yes from either of you holds the pull request.
 4. The checks of `<sha>` itself are green. Read them with

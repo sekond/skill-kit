@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.0 — 2026-12-27
+
+- New skill `sekond-code:checked-build`: build one change with the checks inside the session. Acceptance tests first, a fresh agent on another model challenges the plan and reviews the result, deliberate defects prove the tests, the real program is run, and the owner gets a pull request with what was and was not checked. It needs no ship-kit build loop and merges nothing.
+
 ## 0.16.0 — 2026-12-25
 
 - Route qualified TypeScript web starters through private admission and sealed multi-file review. Distinguish imported code from verified provider work.

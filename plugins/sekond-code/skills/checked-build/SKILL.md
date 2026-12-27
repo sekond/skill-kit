@@ -74,8 +74,9 @@ In a repository rendered from ship-kit (it has `.ship-kit.yml`):
    yours. Where they differ, decide and write one line why. This is the step that keeps you from building
    the first idea.
 
-3. **Tests first.** Turn each criterion into a test and run them: every new test must fail, and for the
-   reason the criterion names. A test that passes before the change tests something else.
+3. **Tests first.** Turn each criterion into a test and run them. Every test of new behaviour must fail,
+   and for the reason the criterion names; one that passes before the change tests something else. Tests
+   of what must keep working pass now and stay.
 
 4. **Build.** Implement until the new tests and the repository's whole suite pass, with lint and type
    checks as the repository runs them. Commit on the branch as you go.

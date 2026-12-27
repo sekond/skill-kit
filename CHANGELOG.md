@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.1 — 2026-12-28
+
+- `build-queue`: a note that the reviewer itself marked as not blocking no longer holds a pull request. Blocking findings still must be fixed or withdrawn by the reviewer, and open notes are quoted in the pull request comment and the report. The first real run left an approved, green pull request open for three optional notes.
+
 ## 0.18.0 — 2026-12-27
 
 - New skill `sekond-code:build-queue`: work a repository's `ready` issues unattended. Each issue is built with `checked-build`; its pull request is merged only when the checks are green on the commit the reviewer approved and the change touches nothing kept for the owner (the paths in `.github/owner-merge-paths`, CI and release files, dependencies, sign-in, secrets, money), as judged by the reviewer and the author both. Everything else stays an open pull request, and a repository without that file, or without a `check:` line in it naming its test check, gets no automatic merge.

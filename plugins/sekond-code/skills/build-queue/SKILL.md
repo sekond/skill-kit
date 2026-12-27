@@ -65,9 +65,8 @@ and name the reason, with the line, at the top of the report.
 2. Read the repository's `CLAUDE.md` and README. Fast-forward the main branch. Stop the whole run if the
    checkout has uncommitted changes you did not make.
 3. The main branch must be green: for each workflow that ran on its head commit, the newest run
-   succeeded.
-   If no workflow runs on the main branch, run the repository's test command on it yourself. Red, cancelled or still running after
-   30 minutes: stop the run and build nothing.
+   succeeded. If no workflow runs on the main branch, run the repository's test command on it yourself.
+   Red, cancelled or still running after 30 minutes: stop the run and build nothing.
 4. Check that the labels `ready`, `in-progress`, `in-review` and `blocked` exist; create a missing one.
    Report every open issue that still carries `in-progress` from an earlier run, and leave it alone.
 5. List the queue (`gh issue list --label ready --limit 200`): open issues without `blocked`, `in-progress`,

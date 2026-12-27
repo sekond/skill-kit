@@ -64,7 +64,8 @@ and name the reason, with the line, at the top of the report.
    Remove the lock with `rmdir` on every way out, and only if this run made or took it.
 2. Read the repository's `CLAUDE.md` and README. Fast-forward the main branch. Stop the whole run if the
    checkout has uncommitted changes you did not make.
-3. The main branch must be green: for each workflow that ran on its head commit, the newest run succeeded.
+3. The main branch must be green: for each workflow that ran on its head commit, the newest run
+   succeeded.
    If no workflow runs on the main branch, run the repository's test command on it yourself. Red, cancelled or still running after
    30 minutes: stop the run and build nothing.
 4. Check that the labels `ready`, `in-progress`, `in-review` and `blocked` exist; create a missing one.
@@ -101,13 +102,16 @@ and name the reason, with the line, at the top of the report.
    `<sha>` or withdrawn by the reviewer in that verdict. Your own answer does not close a finding.
 3. The reviewer said no to every question about what the change touches and called the size small or
    normal. You agree. A yes from either of you holds the pull request.
-4. The check runs of `<sha>` itself
-   (`gh api repos/<owner>/<repo>/commits/<sha>/check-runs --paginate`), read after the pull request was
-   marked ready: for each check name only the newest run counts (a job skipped while the pull request
-   was a draft leaves an older run of the same name). Every `check:` name of the owner's file is among
-   them, and every counted run is completed with conclusion `success`. Skipped, neutral, cancelled, missing,
-   or still running after 30 minutes is not green. `gh api repos/<owner>/<repo>/commits/<sha>/status`
-   shows nothing failing or pending either.
+4. The checks of `<sha>` itself are green. Read them with
+   `gh pr view <n> --json headRefOid,statusCheckRollup` after the pull request was marked ready:
+   - `headRefOid` is `<sha>`;
+   - for each pair of workflow and check name only the newest run counts (a job skipped while the pull
+     request was a draft leaves an older run), and it is completed with conclusion `success`;
+   - every commit status in the list is `success`;
+   - every `check:` name of the owner's file is present, and where several workflows have a check of that
+     name, all of them are green.
+
+   Skipped, neutral, cancelled, missing, or still running after 30 minutes is not green.
 5. No file of the change is one the owner keeps. Read the files with
    `gh api --paginate repos/<owner>/<repo>/pulls/<n>/files` and test both `filename` and
    `previous_filename` of every entry; if the list cannot be read in full, the line does not hold. Kept

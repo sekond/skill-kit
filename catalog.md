@@ -34,7 +34,7 @@ Reach: the Claude account channel. Shared entries below also support local Codex
 | `build-client` | Preview, verify, start, inspect or recover an owner-approved routed ship-kit build. Use a numeric milestone from a trusted integration checkout. | 77 | 3 |
 | `build-guide` | Explain ship-kit build contract v1, provider choices and approval boundaries from a supplied plan or question. Read-only. | 32 | 1 |
 | `build-monitor` | Follow the owner's serial homeserver builds in this chat. Relay blocks, run ends and notification failures, report journal gaps and check host readiness. Use fo | 106 | 2 |
-| `build-queue` | Work a repository's queue of ready issues without the owner present. Build each with checked-build, then merge the pull request only when its checks are green o | 68 | 1 |
+| `build-queue` | Work a repository's queue of ready issues without the owner present. Build each with checked-build, then merge the pull request only when its checks are green o | 121 | 1 |
 | `build-status` | Show how a serial build (ship-kit scripts/build_serial.py) of any repo under ~/repos is going, from whatever session you are in — is the unit running, the last | 48 | 2 |
 | `checked-build` | Build one change in a repository with the checks built into the session. Write the acceptance tests first, have a fresh agent on another model challenge the pla | 124 | 1 |
 | `dev` | Use for /dev, fixes, features and new apps under ~/repos. Screen risk first. Send sensitive, uncertain, new-project or large requests to /build. Only clearly lo | 249 | 3 |

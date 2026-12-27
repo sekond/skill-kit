@@ -49,15 +49,27 @@ Each issue is built with the `checked-build` skill, with these differences:
 
 ## The owner's file
 
-`.github/owner-merge-paths` on the main branch opens a repository for automatic merging. Its lines:
+`.github/owner-merge-paths` opens a repository for automatic merging. Its lines:
 
-- `check: <name>` names a check that must have run and passed, usually the test job. At least one is needed.
+- `branch: <name>` names the branch the work goes into when that is not the repository's default branch
+  (a `develop` in front of a `main`, for example). At most one such line.
+- `check: <name>` names a check that must have run and passed, usually the test job. At least one is
+  needed. `check: <name> for <path>` asks for it only when a changed file is `<path>` or lies below it (a
+  folder ends in `/`): for a test job that runs only when its part of the repository changes.
 - Any other line that is not empty and does not start with `#` is a path the owner keeps: a file, or a
   folder ending in `/`. A changed file matches when it is that file or lies anywhere below that folder.
   There are no wildcards.
 
-The file is invalid when a path line contains `*`, `?` or `[`, or names no file (or, ending in `/`, no
-folder) that exists on the main branch. A wrong line would protect nothing while looking as if it did.
+**The main branch**, everywhere in this skill, is the branch of the `branch:` line, or the default branch
+when there is none. The file is read from the default branch first; if it is not there, from a branch
+named `develop`, and then it counts only if its own `branch:` line names that branch. Worktrees start from
+the main branch, every pull request has it as its base, and the queue merges into no other branch: a
+promotion to another branch is the owner's.
+
+The file is invalid when a path (a path line, or the path of a `for`) contains `*`, `?` or `[`, or names no
+file (or, ending in `/`, no folder) that exists on the main branch, when a `branch:` line names a branch
+that does not exist, or when there are two `branch:` lines. A wrong line would protect nothing while
+looking as if it did.
 
 Without the file, without a `check:` line in it, or with an invalid file: build as usual, merge nothing,
 and name the reason, with the line, at the top of the report.
@@ -80,21 +92,26 @@ and name the reason, with the line, at the top of the report.
    line), and with no open pull request that names them in `Closes`. (An issue whose pull request the owner
    closed without merging keeps `in-review` and so stays out until the owner sets `ready` again.) Order by
    priority label (`P0` first), then oldest first. Take at most the number asked for, three by default.
+   If the queue is empty, write one line to the local report, post no comment and stop.
 
 ## Each issue
 
 1. Read its labels again, then set `in-progress`. Build it with `checked-build` up to and including the
    ready pull request. When the pull request opens, replace `ready` with `in-review`.
 2. If the build stops (a question for the owner, three review rounds without agreement, a missing secret):
-   comment on the issue with the question or finding, set `blocked` in place of `ready` or `in-review`,
+   comment on the issue with the question or finding and, word for word, every blocking finding of a
+   reviewer that is still open, set `blocked` in place of `ready` or `in-review`,
    turn the pull request, if there is one, back into a draft (`gh pr ready <n> --undo`), remove
    `in-progress`, and go on to the next issue. An issue set `ready` again that still has a branch or
    worktree from an earlier attempt continues on that branch after merging the main branch in; if that
-   fails, it ends as blocked with that reason.
+   fails, it ends as blocked with that reason. Before continuing, read the comments on the issue and on
+   its pull request for earlier blocking findings; if an earlier run left no verdict, tell the reviewer.
 3. Otherwise apply the merge rule and post one comment on the pull request: the reviewer's verdict, the
    commit, the checks seen, each line of the rule with yes or no, and every open note of the reviewer
    word for word. Then merge, or leave it open. The open notes also go into the report.
-4. Remove `in-progress`. After a merge, confirm the issue closed, fast-forward the main branch and check it
+4. Remove `in-progress`. After a merge, confirm the issue closed (GitHub closes it only for a merge into
+   the default branch: otherwise close it yourself with a comment naming the pull request and remove
+   `in-review`), fast-forward the main branch and check it
    as in "Before the first issue", step 3. If it is not green, stop the whole run and report that first.
 
 ## The merge rule
@@ -118,8 +135,9 @@ and name the reason, with the line, at the top of the report.
    - for each pair of workflow and check name only the newest run counts (a job skipped while the pull
      request was a draft leaves an older run), and it is completed with conclusion `success`;
    - every commit status in the list is `success`;
-   - every `check:` name of the owner's file is present, and where several workflows have a check of that
-     name, all of them are green.
+   - every `check:` name of the owner's file is present (one with `for <path>` only when a changed file,
+     by `filename` or `previous_filename` as in line 5, falls under that path), and where several
+     workflows have a check of that name, all of them are green.
 
    Skipped, neutral, cancelled, missing, or still running after 30 minutes is not green.
 5. No file of the change is one the owner keeps. Read the files with

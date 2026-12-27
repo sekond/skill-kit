@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.0 — 2026-12-27
+
+- New skill `sekond-code:build-queue`: work a repository's `ready` issues unattended. Each issue is built with `checked-build`; its pull request is merged only when the checks are green on the commit the reviewer approved and the change touches nothing kept for the owner (the paths in `.github/owner-merge-paths`, CI and release files, dependencies, sign-in, secrets, money). Everything else stays an open pull request, and a repository without that file gets no automatic merge.
+- `checked-build`: the reviewer names the commit it read.
+
 ## 0.17.0 — 2026-12-27
 
 - New skill `sekond-code:checked-build`: build one change with the checks inside the session. Acceptance tests first, a fresh agent on another model challenges the plan and reviews the result, deliberate defects prove the tests, the real program is run, and the owner gets a pull request with what was and was not checked. It needs no ship-kit build loop and merges nothing.

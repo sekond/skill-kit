@@ -190,7 +190,8 @@ Lead with the counts: merged, waiting for the owner, blocked, not started. Then 
 request, the outcome, for a waiting one the first line of the rule that held it, for a blocked one the
 question, and the minutes it took. Under each issue list the reviewer's open notes word for word, also
 for a merged one: the report is where the owner sees them. Close with what the owner has to do, as a
-numbered list of at most five items. To put a blocked issue back in the queue the owner answers on it, closes its draft pull request and
+numbered list of at most five items. To put a blocked issue back in the queue the owner answers on it, closes
+its draft pull request and
 sets `ready` in place of `blocked`. Send no notification.
 
 ## Stop the whole run when

@@ -67,17 +67,22 @@ before each merge: `gh api "repos/<owner>/<repo>/contents/.github/owner-merge-pa
 the default branch and, if the repository has a branch named `develop`, for that branch too. Only a 404
 means the file is not there. Any other error: build nothing, report it and stop.
 
-- A copy without a `branch:` line names the default branch.
-- With one copy on the default branch and none on `develop`, that copy counts.
+- A copy without a `branch:` line names the default branch. A `branch:` line may name only the default
+  branch or `develop`, the two branches that are read.
+- With no file on either branch, the main branch is the default branch and nothing is merged.
+- With one copy on the default branch and none on `develop` (also when `develop` is itself the default
+  branch), that copy counts.
 - With a copy on `develop` only, it counts only if its `branch:` line names `develop`.
-- With two copies, both must name the same branch, and the copy on that branch counts.
+- With two copies, both must name the same branch, and the copy on that branch counts. Paths the other
+  copy keeps are kept as well, and the report names every difference between the two.
 
 **The main branch**, everywhere in this skill, is the branch the counting copy names. Worktrees start from
 it, every pull request has it as its base, and the queue merges into no other branch: a promotion to
 another branch is the owner's.
 
-If the copies disagree, a copy has two `branch:` lines, or a named branch does not exist, there is no
-main branch: build nothing, report it and stop.
+If there is a file but no copy counts, the copies disagree, a copy has two `branch:` lines, or a
+`branch:` line names a branch that does not exist or is neither of the two read, there is no main branch:
+build nothing, report it and stop.
 
 The file is also invalid when a path (a path line, or the path of a `for`) contains `*`, `?` or `[`, or
 names no file (or, ending in `/`, no folder) that exists on the main branch. A wrong line would protect
@@ -95,8 +100,8 @@ as usual, merge nothing, and name the reason, with the line, at the top of the r
 2. Read the owner's file as its section says; that settles the main branch. Read the repository's
    `CLAUDE.md` and README on it. Fast-forward the main branch. Stop the whole run if the checkout has
    uncommitted changes you did not make.
-3. The main branch must be green: for each workflow that has runs on the main branch, the newest run
-   succeeded. If none of them ran on its head commit (workflows that start only on pull requests, or
+3. The main branch must be green: for each workflow that still exists on the main branch, is enabled
+   and has runs on it, the newest run succeeded. If none of them ran on its head commit (workflows that start only on pull requests, or
    only for some paths), also run the repository's test command on it yourself. Red, cancelled or still
    running after 30 minutes: stop the run and build nothing.
 4. Check that the labels `ready`, `in-progress`, `in-review` and `blocked` exist; create a missing one.
@@ -169,11 +174,13 @@ as usual, merge nothing, and name the reason, with the line, at the top of the r
    - a database migration, and anything named like a secret or an environment file.
 6. The issue carries none of the labels `security`, `breaking`, `dependencies`.
 7. Merging publishes nothing and moves nothing on. Read `CLAUDE.md`, the README and every workflow that
-   a push to the main branch starts, directly or through `workflow_run` or `release`. A workflow whose
-   branch filter excludes the main branch does not count; one whose filter you cannot decide does. The
-   line holds only if none of them publishes, deploys or releases from the files this change touches, or
-   merges or pushes commits into another branch, or `CLAUDE.md` on the main branch says in words that
-   the queue may merge changes that publish.
+   a push to the main branch starts, directly or through `workflow_run` or `release` (a `workflow_run`
+   workflow runs from the default branch's copy: read it there). A workflow whose branch filter excludes
+   the main branch does not count; one whose filter you cannot decide does. The line holds only if none
+   of them publishes, deploys or releases from the files this change touches, and none merges or pushes
+   commits into another branch. `CLAUDE.md` on the main branch can lift the first half by saying in words
+   that the queue may merge changes that publish; that sentence lifts the second half only if it names
+   the promotion too.
 8. `CLAUDE.md` neither names another way to merge nor keeps merging for the owner. If it does, leave the
    pull request open.
 

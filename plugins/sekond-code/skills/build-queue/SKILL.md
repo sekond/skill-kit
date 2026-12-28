@@ -101,7 +101,8 @@ as usual, merge nothing, and name the reason, with the line, at the top of the r
    `CLAUDE.md` and README on it. Fast-forward the main branch. Stop the whole run if the checkout has
    uncommitted changes you did not make.
 3. The main branch must be green: for each workflow that still exists on the main branch, is enabled
-   and has runs on it, the newest run succeeded. If none of them ran on its head commit (workflows that start only on pull requests, or
+   and has runs on it, the newest run succeeded. If none of them ran on its head commit (workflows that
+   start only on pull requests, or
    only for some paths), also run the repository's test command on it yourself. Red, cancelled or still
    running after 30 minutes: stop the run and build nothing.
 4. Check that the labels `ready`, `in-progress`, `in-review` and `blocked` exist; create a missing one.

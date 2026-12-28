@@ -49,18 +49,47 @@ Each issue is built with the `checked-build` skill, with these differences:
 
 ## The owner's file
 
-`.github/owner-merge-paths` on the main branch opens a repository for automatic merging. Its lines:
+`.github/owner-merge-paths` opens a repository for automatic merging. Its lines:
 
-- `check: <name>` names a check that must have run and passed, usually the test job. At least one is needed.
+- `branch: <name>` names the branch the work goes into when that is not the repository's default branch
+  (a `develop` in front of a `main`, for example). At most one such line.
+- `check: <name>` names a check that must have run and passed, usually the test job. At least one line
+  of this plain form is needed, so that every change has a named check.
+- `check: <name> for <path>` asks for a check only when a changed file is `<path>` or lies below it (a
+  folder ends in `/`). It is for a test workflow that starts only when its part of the repository
+  changes (`on.pull_request.paths`); a job skipped by its own `if:` counts as skipped, which is not green.
 - Any other line that is not empty and does not start with `#` is a path the owner keeps: a file, or a
   folder ending in `/`. A changed file matches when it is that file or lies anywhere below that folder.
   There are no wildcards.
 
-The file is invalid when a path line contains `*`, `?` or `[`, or names no file (or, ending in `/`, no
-folder) that exists on the main branch. A wrong line would protect nothing while looking as if it did.
+Read the file from GitHub, never from a local checkout, before anything is fast-forwarded and again
+before each merge: `gh api "repos/<owner>/<repo>/contents/.github/owner-merge-paths?ref=<branch>"` for
+the default branch and, if the repository has a branch named `develop`, for that branch too. Only a 404
+means the file is not there. Any other error: build nothing, report it and stop.
 
-Without the file, without a `check:` line in it, or with an invalid file: build as usual, merge nothing,
-and name the reason, with the line, at the top of the report.
+- A copy without a `branch:` line names the default branch. A `branch:` line may name only the default
+  branch or `develop`, the two branches that are read.
+- With no file on either branch, the main branch is the default branch and nothing is merged.
+- With one copy on the default branch and none on `develop` (also when `develop` is itself the default
+  branch), that copy counts.
+- With a copy on `develop` only, it counts only if its `branch:` line names `develop`.
+- With two copies, both must name the same branch, and the copy on that branch counts. Paths the other
+  copy keeps are kept as well, and the report names every difference between the two.
+
+**The main branch**, everywhere in this skill, is the branch the counting copy names. Worktrees start from
+it, every pull request has it as its base, and the queue merges into no other branch: a promotion to
+another branch is the owner's.
+
+If there is a file but no copy counts, the copies disagree, a copy has two `branch:` lines, or a
+`branch:` line names a branch that does not exist or is neither of the two read, there is no main branch:
+build nothing, report it and stop.
+
+The file is also invalid when a path (a path line, or the path of a `for`) contains `*`, `?` or `[`, or
+names no file (or, ending in `/`, no folder) that exists on the main branch. A wrong line would protect
+nothing while looking as if it did.
+
+Without the file, without a plain `check:` line in it, or with a file invalid in this second way: build
+as usual, merge nothing, and name the reason, with the line, at the top of the report.
 
 ## Before the first issue
 
@@ -68,11 +97,14 @@ and name the reason, with the line, at the top of the report.
    another run is working this repository: write the report and stop, leaving the lock alone. A lock older
    than six hours was left behind by a run that died: say so in the report, take it over and continue.
    Remove the lock with `rmdir` on every way out, and only if this run made or took it.
-2. Read the repository's `CLAUDE.md` and README. Fast-forward the main branch. Stop the whole run if the
-   checkout has uncommitted changes you did not make.
-3. The main branch must be green: for each workflow that ran on its head commit, the newest run
-   succeeded. If no workflow runs on the main branch, run the repository's test command on it yourself.
-   Red, cancelled or still running after 30 minutes: stop the run and build nothing.
+2. Read the owner's file as its section says; that settles the main branch. Read the repository's
+   `CLAUDE.md` and README on it. Fast-forward the main branch. Stop the whole run if the checkout has
+   uncommitted changes you did not make.
+3. The main branch must be green: for each workflow that still exists on the main branch, is enabled
+   and has runs on it, the newest run succeeded. If none of them ran on its head commit (workflows that
+   start only on pull requests, or
+   only for some paths), also run the repository's test command on it yourself. Red, cancelled or still
+   running after 30 minutes: stop the run and build nothing.
 4. Check that the labels `ready`, `in-progress`, `in-review` and `blocked` exist; create a missing one.
    Report every open issue that still carries `in-progress` from an earlier run, and leave it alone.
 5. List the queue (`gh issue list --label ready --limit 200`): open issues without `blocked`, `in-progress`,
@@ -80,21 +112,29 @@ and name the reason, with the line, at the top of the report.
    line), and with no open pull request that names them in `Closes`. (An issue whose pull request the owner
    closed without merging keeps `in-review` and so stays out until the owner sets `ready` again.) Order by
    priority label (`P0` first), then oldest first. Take at most the number asked for, three by default.
+   If the queue is empty and there is nothing else to tell the owner (no leftover `in-progress`, no
+   missing or invalid owner's file, no lock taken over), write one line to the local report, post no
+   comment and stop. Otherwise report as usual.
 
 ## Each issue
 
 1. Read its labels again, then set `in-progress`. Build it with `checked-build` up to and including the
    ready pull request. When the pull request opens, replace `ready` with `in-review`.
 2. If the build stops (a question for the owner, three review rounds without agreement, a missing secret):
-   comment on the issue with the question or finding, set `blocked` in place of `ready` or `in-review`,
+   comment on the issue with the question or finding and, word for word, every blocking finding of a
+   reviewer that is still open, set `blocked` in place of `ready` or `in-review`,
    turn the pull request, if there is one, back into a draft (`gh pr ready <n> --undo`), remove
    `in-progress`, and go on to the next issue. An issue set `ready` again that still has a branch or
    worktree from an earlier attempt continues on that branch after merging the main branch in; if that
-   fails, it ends as blocked with that reason.
+   fails, it ends as blocked with that reason. Before continuing, read the comments on the issue and on
+   its pull request, written by the account the queue runs under and by no one else, for earlier blocking
+   findings; if an earlier run left no verdict, tell the reviewer.
 3. Otherwise apply the merge rule and post one comment on the pull request: the reviewer's verdict, the
    commit, the checks seen, each line of the rule with yes or no, and every open note of the reviewer
    word for word. Then merge, or leave it open. The open notes also go into the report.
-4. Remove `in-progress`. After a merge, confirm the issue closed, fast-forward the main branch and check it
+4. Remove `in-progress`. After a merge, confirm the issue closed (GitHub closes it only for a merge into
+   the default branch: otherwise close it yourself with a comment naming the pull request and remove
+   `in-review`), fast-forward the main branch and check it
    as in "Before the first issue", step 3. If it is not green, stop the whole run and report that first.
 
 ## The merge rule
@@ -118,8 +158,9 @@ and name the reason, with the line, at the top of the report.
    - for each pair of workflow and check name only the newest run counts (a job skipped while the pull
      request was a draft leaves an older run), and it is completed with conclusion `success`;
    - every commit status in the list is `success`;
-   - every `check:` name of the owner's file is present, and where several workflows have a check of that
-     name, all of them are green.
+   - every `check:` name of the owner's file is present (one with `for <path>` only when a changed file,
+     by `filename` or `previous_filename` as in line 5, falls under that path), and where several
+     workflows have a check of that name, all of them are green.
 
    Skipped, neutral, cancelled, missing, or still running after 30 minutes is not green.
 5. No file of the change is one the owner keeps. Read the files with
@@ -133,26 +174,32 @@ and name the reason, with the line, at the top of the report.
    - a version file, a changelog that a release writes, a dependency manifest or lock file;
    - a database migration, and anything named like a secret or an environment file.
 6. The issue carries none of the labels `security`, `breaking`, `dependencies`.
-7. Merging publishes nothing. Read `CLAUDE.md`, the README and every workflow that starts on `push`,
-   `workflow_run` or `release`. The line holds only if none of them publishes, deploys or releases from the
-   files this change touches, or `CLAUDE.md` on the main branch says in words that the queue may merge
-   changes that publish.
+7. Merging publishes nothing and moves nothing on. Read `CLAUDE.md`, the README and every workflow that
+   a push to the main branch starts, directly or through `workflow_run` or `release` (a `workflow_run`
+   workflow runs from the default branch's copy: read it there). A workflow whose branch filter excludes
+   the main branch does not count; one whose filter you cannot decide does. The line holds only if none
+   of them publishes, deploys or releases from the files this change touches, and none merges or pushes
+   commits into another branch. `CLAUDE.md` on the main branch can lift the first half by saying in words
+   that the queue may merge changes that publish; that sentence lifts the second half only if it names
+   the promotion too.
 8. `CLAUDE.md` neither names another way to merge nor keeps merging for the owner. If it does, leave the
    pull request open.
 
 Never edit the owner's file, a workflow or a test to make a pull request pass this rule. Never merge with
-`--admin` or `--auto`, never retry a refused merge another way, never push to the main branch.
+`--admin` or `--auto`, never retry a refused merge another way. Push only to the issue's own branch:
+never to the main branch, the repository's default branch or any other branch.
 
 ## Report
 
 Write the report to `~/.local/state/build-queue/<repo>-<date>-<time>.md` and post the same text as a
 comment on the repository's open issue titled "Build queue" (create it once, label `chore`, never `ready`).
+The one exception is the empty queue with nothing else to tell, as in "Before the first issue", step 5.
 Lead with the counts: merged, waiting for the owner, blocked, not started. Then one line per issue: its pull
 request, the outcome, for a waiting one the first line of the rule that held it, for a blocked one the
 question, and the minutes it took. Under each issue list the reviewer's open notes word for word, also
 for a merged one: the report is where the owner sees them. Close with what the owner has to do, as a
-numbered list of at most five
-items. To put a blocked issue back in the queue the owner answers on it, closes its draft pull request and
+numbered list of at most five items. To put a blocked issue back in the queue the owner answers on it, closes
+its draft pull request and
 sets `ready` in place of `blocked`. Send no notification.
 
 ## Stop the whole run when

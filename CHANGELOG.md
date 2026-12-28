@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.19.0 — 2026-12-28
+
+- `build-queue` works in repositories whose work branch is not the default branch: a `branch: <name>` line in `.github/owner-merge-paths` names it, pull requests go there and nowhere else, and the queue closes the issue itself after such a merge. The file is read from GitHub on the default branch and on `develop`; copies that disagree about the branch stop the run. `check: <name> for <path>` requires a check only when that part of the repository changed; one plain `check:` line stays mandatory. The queue pushes only to an issue's own branch. An empty queue posts no comment. A blocked issue's comment carries the open blocking findings, and a later run reads them.
+
 ## 0.18.1 — 2026-12-28
 
 - `build-queue`: a note that the reviewer itself marked as not blocking no longer holds a pull request. Blocking findings still must be fixed or withdrawn by the reviewer, and open notes are quoted in the pull request comment and the report. The first real run left an approved, green pull request open for three optional notes.
